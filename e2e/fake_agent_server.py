@@ -23,9 +23,10 @@ shutil.rmtree(DATA_DIR, ignore_errors=True)
 os.environ["DATA_DIR"] = str(DATA_DIR)
 
 import app as web  # noqa: E402
+import row_rules  # noqa: E402
 import suggestions  # noqa: E402
 import tools  # noqa: E402
-from agent import derive_report_path  # noqa: E402
+from agent import derive_report_path, verification_event  # noqa: E402
 
 STEP_SECONDS = 0.1
 
@@ -64,12 +65,18 @@ def fake_run_agent(df, schema, output_path, mode, on_log, api_key=None):
         status = {name: "clean" if i < step else "pending" for i, name in enumerate(columns)}
         on_log({"type": "progress", "columns": status, "fixed": 0, "flagged": flagged})
 
+    if schema.row_rules:
+        on_log({"type": "tool_call", "name": "check_row_rules", "input_summary": "Checking row rules"})
+        flagged += json.loads(tools.check_row_rules(schema))["marked"]
+        on_log({"type": "progress", "columns": {name: "clean" for name in columns}, "fixed": 0, "flagged": flagged})
+
     saved = tools.save_with_report(
         output_path,
         derive_report_path(output_path),
         exclude_error_rows=mode == "strict",
     )
     on_log({"type": "summary", **json.loads(saved)})
+    on_log(verification_event(schema))
     on_log({"type": "finish"})
 
 
@@ -82,6 +89,26 @@ def fake_rank(cells, on_log=None, api_key=None):
 
 
 suggestions.rank_with_ai = fake_rank
+
+
+def fake_propose_rules(df, schema, api_key=None):
+    """What Claude might propose for a bookings file, without a call. The real code still tests each
+    one: the third is broken by most rows and the fourth by none, so neither should be offered."""
+    if "check_out" not in df.columns:
+        return []
+    return [
+        {"kind": "compare", "column": "check_out", "op": ">", "other": "check_in",
+         "description": "Check-out is after check-in", "why": "A stay can't end before it starts."},
+        {"kind": "range", "column": "nights", "min": 1, "max": 30,
+         "description": "Nights between 1 and 30", "why": "Longer stays are rare for a hotel."},
+        {"kind": "compare", "column": "check_in", "op": ">", "other": "check_out",
+         "description": "Check-in is after check-out", "why": "Scripted: a wrong guess."},
+        {"kind": "range", "column": "booking_id", "min": 0, "max": 1000,
+         "description": "Booking IDs under 1,000", "why": "Scripted: nothing breaks it."},
+    ]
+
+
+row_rules.propose_rules = fake_propose_rules
 
 # A visitor's own API key: keys with "refused" in them fail the check, the way Anthropic refuses
 # a wrong key; any other well-formed key is accepted. No call is made either way.

@@ -176,7 +176,7 @@
     .builder-title { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
     .builder-title small { font-weight: 400; font-size: 12px; color: var(--text-muted); }
 
-    .question {
+    .question, .rule-suggestion {
       border: 1px solid var(--border); border-radius: var(--radius);
       padding: 12px; margin-bottom: 8px; background: var(--surface);
     }
@@ -189,6 +189,11 @@
     }
     .question-option input { margin-top: 3px; flex-shrink: 0; }
     .suggested { font-size: 11px; color: var(--green); font-weight: 600; margin-left: 4px; white-space: nowrap; }
+
+    .rule-label { font-weight: 500; }
+    .rule-count { font-size: 12px; color: var(--text-muted); display: block; margin-top: 2px; }
+    .rule-examples { list-style: none; margin: 6px 0 0 24px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-muted); }
+    .rule-examples li { padding: 1px 0; overflow-wrap: anywhere; }
 
     .decision-list { list-style: none; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
     .decision-list li { padding: 8px 12px; font-size: 12px; line-height: 1.5; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
@@ -401,6 +406,11 @@
         <div id="questions-list"></div>
       </div>
 
+      <div class="builder-section" id="rules-section">
+        <div class="builder-title">Problems your rules don't cover <small id="rules-note"></small></div>
+        <div id="rules-list"></div>
+      </div>
+
       <div class="builder-section" id="columns-section">
         <div class="builder-title">Columns <small>Change anything here. It's what the agent will enforce.</small></div>
         <div id="columns-editor"></div>
@@ -498,6 +508,9 @@
   let schemaIsManual = false;
   let currentQuestions = [];
   const answers = {};
+  // Rules the agent noticed: Claude proposes them, the server tests each on every row.
+  let ruleSuggestions = [];
+  const ruleChosen = {};
 
   function el(tag, props = {}, ...children) {
     const node = document.createElement(tag);
@@ -554,9 +567,11 @@
         if (previous[q.id] !== undefined) answerQuestion(q, previous[q.id]);
         else if (q.recommended !== null && q.recommended !== undefined) answers[q.id] = q.recommended;
       }
+      applyRuleChoices();
       renderQuestions();
       renderColumns();
       renderDecisions(draft.decisions);
+      if (firstScan) findRules();
       setBuilderStatus(firstScan ? '' : hadManualEdits
         ? 'Rules applied. This rebuilt the columns, so re-check any edits you made by hand.'
         : 'Rules applied.');
@@ -610,6 +625,71 @@
         if (q.recommended === i) label.append(el('span', { className: 'suggested', textContent: 'Suggested' }));
         card.append(label);
       });
+      list.append(card);
+    }
+  }
+
+  async function findRules() {
+    const section = document.getElementById('rules-section');
+    const note = document.getElementById('rules-note');
+    section.classList.add('show');
+    note.textContent = 'Looking through your file...';
+    try {
+      const form = new FormData();
+      form.append('upload_id', uploadId);
+      form.append('schema_json', document.getElementById('schema-input').value);
+      const res = await fetch('/suggest-rules', { method: 'POST', body: form });
+      if (!res.ok) throw new Error();
+      ruleSuggestions = (await res.json()).suggestions || [];
+    } catch (e) {
+      ruleSuggestions = [];
+    }
+    for (const s of ruleSuggestions) ruleChosen[s.id] = true;
+    applyRuleChoices();
+    renderRules();
+    renderColumns();
+  }
+
+  // The ticked suggestions go into the schema: row rules into row_rules, limits onto their column.
+  function applyRuleChoices() {
+    const schema = readSchema();
+    if (!schema || !ruleSuggestions.length) return;
+    const suggested = new Set(ruleSuggestions.filter(s => s.rule).map(s => JSON.stringify(s.rule)));
+    const kept = (schema.row_rules || []).filter(r => !suggested.has(JSON.stringify(r)));
+    const chosenRules = ruleSuggestions.filter(s => s.rule && ruleChosen[s.id]).map(s => s.rule);
+    schema.row_rules = [...kept, ...chosenRules];
+    if (!schema.row_rules.length) delete schema.row_rules;
+    for (const s of ruleSuggestions.filter(s => s.patch)) {
+      const column = schema.columns[s.column];
+      if (!column) continue;
+      for (const [key, value] of Object.entries(s.patch)) {
+        if (ruleChosen[s.id]) column[key] = value;
+        else if (column[key] === value) delete column[key];
+      }
+    }
+    writeSchema(schema);
+  }
+
+  function renderRules() {
+    const list = document.getElementById('rules-list');
+    const note = document.getElementById('rules-note');
+    list.replaceChildren();
+    document.getElementById('rules-section').classList.toggle('show', ruleSuggestions.length > 0);
+    note.textContent = 'The agent noticed these and tested each on every row. Ticked ones are flagged when it runs.';
+    for (const s of ruleSuggestions) {
+      const input = el('input', { type: 'checkbox', checked: Boolean(ruleChosen[s.id]) });
+      input.addEventListener('change', () => {
+        ruleChosen[s.id] = input.checked;
+        applyRuleChoices();
+        renderColumns();
+      });
+      const rows = s.breaks === 1 ? '1 row breaks it' : `${s.breaks.toLocaleString()} rows break it`;
+      const card = el('div', { className: 'rule-suggestion' },
+        el('label', { className: 'question-option' }, input,
+          el('span', {},
+            el('span', { className: 'rule-label', textContent: s.description }),
+            el('span', { className: 'rule-count', textContent: `${rows}, out of ${s.checked.toLocaleString()} checked. ${s.why}` }))),
+        el('ul', { className: 'rule-examples' }, ...s.examples.map(x => el('li', { textContent: x }))));
       list.append(card);
     }
   }

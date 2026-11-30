@@ -10,6 +10,7 @@ import json
 import os
 import threading
 import time
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -25,6 +26,7 @@ load_dotenv()
 
 import auth  # noqa: E402  (reads AUTH_MODE, so .env has to be loaded first)
 import billing  # noqa: E402  (reads the Stripe settings)
+import row_rules  # noqa: E402
 import suggestions as fixes  # noqa: E402
 import tools  # noqa: E402
 from agent import OWN_KEY_SHAPE, check_own_key, derive_report_path, own_key_problem, run_agent  # noqa: E402
@@ -82,6 +84,12 @@ _job_lock = threading.Lock()
 BUSY_MESSAGE = "SheetTriage is busy with other people's files right now. Please try again in a few minutes."
 
 NOT_FOUND_UPLOAD = "That upload has expired. Please upload your CSV again."
+
+# Claude's proposed row rules for each upload, so opening the schema page again doesn't ask again.
+# Testing them is code and cheap, so it's redone each time against the schema as it stands then.
+_rule_proposals: OrderedDict[str, list[dict]] = OrderedDict()
+_rule_proposals_lock = threading.Lock()
+MAX_CACHED_PROPOSALS = 200
 NOT_FOUND_JOB = "Job not found"
 
 
@@ -540,6 +548,37 @@ async def infer_schema_endpoint(
         return draft
     except Exception as e:
         raise HTTPException(422, f"Could not generate schema: {e}")
+
+
+@app.post("/suggest-rules")
+async def suggest_rules_endpoint(
+    request: Request,
+    upload_id: str = Form(...),
+    schema_json: str = Form(...),
+):
+    """Rules the file probably follows that its column rules don't cover, each tested on every row.
+
+    Claude proposes them once per upload, on the server's key: it's one small request, like drafting
+    a schema from the person's rules. Failing here never blocks a run; the page just shows none."""
+    upload = _get_upload(request, upload_id)
+    try:
+        schema = DataSchema.model_validate(json.loads(schema_json))
+    except Exception as e:
+        raise HTTPException(400, f"Invalid schema JSON: {e}")
+    df = _read_csv(store.upload_contents(upload["id"]), dtype=str)
+
+    with _rule_proposals_lock:
+        proposals = _rule_proposals.get(upload["id"])
+    if proposals is None:
+        try:
+            proposals = await asyncio.to_thread(row_rules.propose_rules, df, schema)
+        except Exception:
+            return {"suggestions": [], "error": "We couldn't look for other problems this time."}
+        with _rule_proposals_lock:
+            _rule_proposals[upload["id"]] = proposals
+            while len(_rule_proposals) > MAX_CACHED_PROPOSALS:
+                _rule_proposals.popitem(last=False)
+    return {"suggestions": row_rules.test_proposals(df, schema, proposals)}
 
 
 # ── Runs ──

@@ -513,6 +513,10 @@
         el.className = 'log-warn';
         el.textContent = 'warn: ' + msg.message;
         break;
+      case 'verified':
+        el.className = msg.ok ? 'log-success' : 'log-warn';
+        el.textContent = msg.message;
+        break;
       case 'progress':
         renderProgress(msg);
         return;

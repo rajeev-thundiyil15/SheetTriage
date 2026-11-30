@@ -41,6 +41,16 @@ export class SchemaPage {
     return this.page.locator('.question').filter({ hasText: words });
   }
 
+  /** The suggested rules the agent found, under "Problems your rules don't cover". */
+  get suggestedRules(): Locator {
+    return this.page.locator('#rules-list .rule-suggestion');
+  }
+
+  /** The suggested rule whose description includes these words. */
+  suggestedRule(words: string): Locator {
+    return this.suggestedRules.filter({ hasText: words });
+  }
+
   /** One answer inside a question card. */
   answer(question: Locator, label: string): Locator {
     return question.locator('.question-option').filter({ hasText: label });

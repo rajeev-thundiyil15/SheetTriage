@@ -30,6 +30,7 @@ def _fresh_state() -> dict[str, Any]:
         "df": None,
         "error_log": [],        # [{row_index, id_value, column, original_value, error}]
         "validated_clean": set(),  # columns confirmed 0 violations as of their last validate_column call
+        "rules_checked": False,    # row rules checked since the last change to the data
     }
 
 
@@ -75,6 +76,7 @@ def set_dataframe(df: pd.DataFrame) -> None:
     _state["df"] = df.copy()
     _state["error_log"] = []
     _state["validated_clean"] = set()
+    _state["rules_checked"] = False
 
 
 def get_dataframe() -> pd.DataFrame:
@@ -289,6 +291,7 @@ def fix_dtype(column_name: str, target_dtype: str, date_format: str | None = Non
     df: pd.DataFrame = _state["df"]
     original = df[column_name].copy()
     _state["validated_clean"].discard(column_name)
+    _state["rules_checked"] = False
 
     parsed = pd.Series(
         [None if pd.isna(v) else _try_coerce(v, target_dtype, date_format) for v in original],
@@ -347,6 +350,7 @@ def fix_allowed_values(
     """
     df: pd.DataFrame = _state["df"]
     _state["validated_clean"].discard(column_name)
+    _state["rules_checked"] = False
     applied: dict[str, str] = {}
     refused: dict[str, str] = {}
     total_replaced = 0
@@ -380,12 +384,62 @@ def fill_null(column_name: str, fill_value: str) -> str:
     """Fill null values with a known correct value (only use when the value is certain)."""
     df: pd.DataFrame = _state["df"]
     _state["validated_clean"].discard(column_name)
+    _state["rules_checked"] = False
     null_mask = df[column_name].isna()
     count = int(null_mask.sum())
     if count == 0:
         return json.dumps({"message": "No nulls found", "affected": 0})
     df.loc[null_mask, column_name] = fill_value
     return json.dumps({"message": f"Filled {count} nulls in '{column_name}' with '{fill_value}'", "affected": count})
+
+
+# ---------------------------------------------------------------------------
+# Row rules — how the values in one row fit together, such as check-out after check-in
+# ---------------------------------------------------------------------------
+
+def check_row_rules(schema: DataSchema, id_column: str = "") -> str:
+    """Flags every row that breaks one of the schema's row rules, on the rule's column. Never fixes:
+    a broken rule doesn't say which value is wrong. A cell the column checks already flagged is left
+    with that flag, so the report never lists one cell twice."""
+    from row_rules import check
+
+    df: pd.DataFrame = _state["df"]
+    flagged = {(e["row_index"], e["column"]) for e in _state["error_log"]}
+    results, total = [], 0
+    for rule in schema.row_rules:
+        if rule.column not in df.columns or any(c not in df.columns for c in [rule.other, *(rule.parts or [])] if c):
+            results.append({"rule": rule.description, "error": "a column it uses isn't in the file"})
+            continue
+        _, breaks = check(df, rule, schema)
+        marked = 0
+        for row_index, issue in breaks:
+            if (row_index, rule.column) in flagged:
+                continue
+            mark_row_error(row_index, rule.column, issue, id_column)
+            flagged.add((row_index, rule.column))
+            marked += 1
+        results.append({"rule": rule.description, "rows_breaking_it": len(breaks), "marked": marked})
+        total += marked
+    _state["rules_checked"] = True
+    return json.dumps({"rules": results, "marked": total})
+
+
+def unreported_problems(schema: DataSchema) -> dict[str, int]:
+    """Problems still in the data that nothing flagged, by column, after the save: the run checking
+    its own work. Empty when every column check and row rule agrees with the report."""
+    from row_rules import check
+
+    df: pd.DataFrame = _state["df"]
+    missing: Counter = Counter()
+    for column in schema.columns:
+        if column in df.columns:
+            missing[column] += len(_find_violations(column, schema))
+    flagged = {(e["row_index"], e["column"]) for e in _state["error_log"]}
+    for rule in schema.row_rules:
+        if rule.column in df.columns and all(c in df.columns for c in [rule.other, *(rule.parts or [])] if c):
+            _, breaks = check(df, rule, schema)
+            missing[rule.column] += sum((row, rule.column) not in flagged for row, _ in breaks)
+    return {column: n for column, n in missing.items() if n}
 
 
 # ---------------------------------------------------------------------------
@@ -420,6 +474,13 @@ def save_with_report(
                     f"call (showing 0 remaining violations) for: {', '.join(missing)}. "
                     "Fix or flag anything it finds, then validate_column again until it "
                     "reports 0, then retry save_with_report."
+                )
+            })
+        if schema.row_rules and not _state["rules_checked"]:
+            return json.dumps({
+                "error": (
+                    "The schema has row rules that haven't been checked since the data last changed. "
+                    "Call check_row_rules, then retry save_with_report."
                 )
             })
 

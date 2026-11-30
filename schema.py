@@ -15,9 +15,26 @@ class ColumnSchema(BaseModel):
     date_format: Optional[Literal["YMD", "DMY", "MDY"]] = None  # unset: ambiguous dates get flagged
 
 
+class RowRule(BaseModel):
+    """A rule about how the values in one row fit together, which no single column's rules can say.
+
+    compare:       column <op> other, both numbers or both dates (check_out > check_in)
+    sum, product:  column equals the sum or product of parts, give or take rounding (total = quantity * price)
+    one_value_per: rows with the same value in `other` have the same value in `column`
+                   (one customer_name per email)
+    Breaks are flagged on `column`, never fixed: a rule can't say which of the values is wrong."""
+    kind: Literal["compare", "sum", "product", "one_value_per"]
+    column: str
+    op: Optional[Literal["<", "<=", ">", ">=", "=", "!="]] = None
+    other: Optional[str] = None
+    parts: Optional[list[str]] = None
+    description: str = ""
+
+
 class DataSchema(BaseModel):
     name: str
     columns: dict[str, ColumnSchema]
+    row_rules: list[RowRule] = []
 
     @classmethod
     def from_json_file(cls, path: str) -> "DataSchema":
@@ -43,6 +60,9 @@ class DataSchema(BaseModel):
             if spec.date_format:
                 parts.append(f"date_format={spec.date_format}")
             lines.append(", ".join(parts))
+        if self.row_rules:
+            lines += ["", "Row rules (checked across columns by check_row_rules):"]
+            lines += [f"  - {rule.description or rule.kind}" for rule in self.row_rules]
         return "\n".join(lines)
 
 

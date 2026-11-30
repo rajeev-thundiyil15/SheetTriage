@@ -45,6 +45,7 @@ def derive_report_path(output_path: str) -> str:
 
 
 MAX_SAVE_REMINDERS = 2
+MARKING_TOOLS = ("bulk_mark_errors", "mark_remaining_violations", "check_row_rules")
 
 TOOL_DEFINITIONS = [
     {
@@ -177,6 +178,23 @@ TOOL_DEFINITIONS = [
         },
     },
     {
+        "name": "check_row_rules",
+        "description": (
+            "Check the schema's row rules, which say how values in the same row fit together "
+            "(such as check-out after check-in, or total = quantity x price), and flag every row "
+            "that breaks one. Never changes a value. Call it once every column shows 0 remaining "
+            "violations, and again if you fix anything after that: save_with_report is rejected "
+            "until it has run on the latest data. Does nothing when the schema has no row rules."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id_column": {"type": "string", "description": "Column that identifies a row in the report."},
+            },
+            "required": [],
+        },
+    },
+    {
         "name": "save_with_report",
         "description": (
             "Save two files: "
@@ -225,6 +243,8 @@ def _friendly_call(name: str, inputs: dict) -> str:
         return f"Flagging {n} row(s) that can't be safely auto-fixed"
     if name == "mark_remaining_violations":
         return f"Flagging the remaining problems in '{inputs.get('column_name')}'"
+    if name == "check_row_rules":
+        return "Checking how the values in each row fit together"
     if name == "save_with_report":
         return "Saving the cleaned file and error report"
     return name
@@ -283,6 +303,13 @@ def _friendly_result(name: str, result_str: str) -> str:
         n = data.get("marked", 0)
         return f"Flagged {n:,} problem(s) in '{data.get('column')}' for review"
 
+    if name == "check_row_rules":
+        rules = len(data.get("rules", []))
+        if not rules:
+            return "No row rules to check"
+        n = data.get("marked", 0)
+        return f"Checked {rules} row rule(s); flagged {n:,} row(s) that break one"
+
     if name == "save_with_report":
         clean = data.get("clean_rows", 0)
         flagged = data.get("rows_with_errors", 0)
@@ -322,6 +349,8 @@ def dispatch_tool(name: str, inputs: dict, schema: DataSchema) -> str:
                 inputs.get("only_issue", ""),
                 inputs.get("id_column", ""),
             )
+        if name == "check_row_rules":
+            return t.check_row_rules(schema, inputs.get("id_column", ""))
         if name == "save_with_report":
             return t.save_with_report(
                 inputs["csv_path"],
@@ -442,6 +471,11 @@ def run_agent(
 
     report_path = derive_report_path(output_path)
 
+    rules_step = (
+        "4b. Then call check_row_rules once. It flags the rows that break the row rules; never try to fix those.\n"
+        if schema.row_rules else ""
+    )
+
     _base = f"""You are a data-quality agent. The dataset must conform to this schema:
 
 {schema.to_description()}
@@ -458,7 +492,7 @@ WORKFLOW:
    Do NOT call fix_dtype, fix_allowed_values, or fill_null under any circumstances.
 4. After marking a column's violations, call validate_column on it one more time to
    confirm 0 remain — save_with_report will reject the save otherwise.
-5. When every column shows 0 remaining violations, call save_with_report:
+{rules_step}5. When every column shows 0 remaining violations, call save_with_report:
    - csv_path="{output_path}"
    - report_path="{report_path}"
    - id_column= column that best identifies a row (e.g. "product_id")
@@ -480,7 +514,7 @@ WORKFLOW:
    - Null in a nullable field → leave it alone
 4. After fixing or marking a column's violations, call validate_column on it one more
    time to confirm 0 remain — save_with_report will reject the save otherwise.
-5. When every column shows 0 remaining violations, call save_with_report:
+{rules_step}5. When every column shows 0 remaining violations, call save_with_report:
    - csv_path="{output_path}"
    - report_path="{report_path}"
    - id_column= column that best identifies a row (e.g. "product_id")
@@ -502,7 +536,7 @@ WORKFLOW:
    - Null in a nullable field → leave it alone
 4. After fixing or marking a column's violations, call validate_column on it one more
    time to confirm 0 remain — save_with_report will reject the save otherwise.
-5. When every column shows 0 remaining violations, call save_with_report:
+{rules_step}5. When every column shows 0 remaining violations, call save_with_report:
    - csv_path="{output_path}"
    - report_path="{report_path}"
    - id_column= column that best identifies a row (e.g. "product_id")
@@ -583,7 +617,7 @@ Be brief. One sentence of reasoning per step. Always mark with mark_remaining_vi
                 elif tb.name == "fill_null" and isinstance(parsed, dict):
                     stats["fixed"] += parsed.get("affected", 0)
                     _emit_progress()
-                elif tb.name in ("bulk_mark_errors", "mark_remaining_violations") and isinstance(parsed, dict):
+                elif tb.name in MARKING_TOOLS and isinstance(parsed, dict):
                     stats["flagged"] += parsed.get("marked", 0)
                     _emit_progress()
                 elif tb.name == "save_with_report" and isinstance(parsed, dict) and "error" not in parsed:
@@ -611,6 +645,7 @@ Be brief. One sentence of reasoning per step. Always mark with mark_remaining_vi
                 )})
                 continue
             if saved:
+                _log(verification_event(schema))
                 _log({"type": "finish"})
             break
     else:
@@ -622,3 +657,15 @@ Be brief. One sentence of reasoning per step. Always mark with mark_remaining_vi
         )
 
     return t.get_dataframe()
+
+
+def verification_event(schema: DataSchema) -> dict:
+    """The run checking its own work: every check runs again on the finished data, and anything
+    still wrong must be in the report. Code, not Claude, so it can't talk itself into a pass."""
+    missing = t.unreported_problems(schema)
+    if not missing:
+        return {"type": "verified", "ok": True,
+                "message": "Checked the result: every problem left in the file is in the error report."}
+    where = ", ".join(f"{n:,} in '{column}'" for column, n in missing.items())
+    return {"type": "verified", "ok": False,
+            "message": f"Checked the result: some problems aren't in the error report ({where})."}

@@ -1,0 +1,11 @@
+booking_id,guest_email,check_in,check_out,nights
+1,ana@example.com,2024-03-01,2024-03-04,3
+2,ben@example.com,2024-03-02,2024-03-05,3
+3,cy@example.com,2024-03-03,2024-03-06,3
+4,dee@example.com,2024-03-04,2024-03-02,2
+5,eli@example.com,2024-03-05,2024-03-08,3
+6,fay@example.com,2024-03-06,2024-03-09,3
+7,gus@example.com,2024-03-07,2024-03-10,3
+8,hal@example.com,2024-03-08,2024-03-11,300
+9,ivy@example.com,2024-03-09,2024-03-12,3
+10,jo@example.com,2024-03-10,2024-03-13,3
