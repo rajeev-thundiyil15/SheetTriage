@@ -24,6 +24,7 @@ os.environ["DATA_DIR"] = str(DATA_DIR)
 
 import app as web  # noqa: E402
 import row_rules  # noqa: E402
+import schema_infer  # noqa: E402
 import suggestions  # noqa: E402
 import tools  # noqa: E402
 from agent import derive_report_path, verification_event  # noqa: E402
@@ -109,6 +110,20 @@ def fake_propose_rules(df, schema, api_key=None):
 
 
 row_rules.propose_rules = fake_propose_rules
+
+
+def fake_apply_rules(draft, rules, sample_rows):
+    """Understands "<column> can't be over <number>", as Claude would, without a call."""
+    import re
+
+    changes, decisions = {}, []
+    for column, limit in re.findall(r"(\w+) can't be over (\d+)", rules):
+        changes[column] = {"max_value": float(limit)}
+        decisions.append({"column": column, "decision": f"Maximum of {limit}", "reason": f"You said {column} can't be over {limit}."})
+    schema_infer.merge_rules(draft, {"column_changes": changes, "decisions": decisions})
+
+
+schema_infer._apply_rules = fake_apply_rules
 
 # A visitor's own API key: keys with "refused" in them fail the check, the way Anthropic refuses
 # a wrong key; any other well-formed key is accepted. No call is made either way.

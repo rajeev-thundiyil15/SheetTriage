@@ -20,6 +20,7 @@
       --accent-hover: #3f3f46;
       --blue:       #2563eb;
       --green:      #16a34a;
+      --amber:      #f59e0b;
       --radius:     8px;
     }
 
@@ -44,188 +45,15 @@
       flex-shrink: 0;
     }
     .nav-logo { font-size: 14px; font-weight: 700; letter-spacing: -.01em; }
-    .nav-back {
-      font-size: 13px; color: var(--text-muted);
-      text-decoration: none; font-weight: 500;
-    }
+    .nav-back { font-size: 13px; color: var(--text-muted); text-decoration: none; font-weight: 500; }
     .nav-back:hover { color: var(--text); }
 
-    /* ── Tabs ── */
-    .tabs {
-      display: flex; padding: 0 32px;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      flex-shrink: 0;
-    }
-    .tab {
-      padding: 11px 16px; font-size: 13px; font-weight: 500;
-      cursor: pointer; border-bottom: 2px solid transparent;
-      color: var(--text-muted); transition: all .15s; user-select: none;
-    }
-    .tab:hover { color: var(--text); }
-    .tab.active { color: var(--text); border-bottom-color: var(--text); }
-
-    /* ── Pages ── */
-    .page { display: none; }
-    .page.active { display: block; }
-
-    /* ── Agent tab layout: single-column flow ── */
-    #page-agent {
-      display: none;
-      max-width: 620px; width: 100%; margin: 0 auto;
-      padding: 32px 32px 64px;
-    }
-    #page-agent.active { display: block; }
-
-    /* ── Card ── */
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 24px;
-      display: flex; flex-direction: column; gap: 24px;
-    }
-
-    /* ── Field labels ── */
-    .field-label {
-      font-size: 11px; font-weight: 600;
-      letter-spacing: .05em; text-transform: uppercase;
-      color: var(--text-muted); margin-bottom: 8px;
-    }
-
-    /* ── Upload zone ── */
-    .upload-zone {
-      border: 1px dashed var(--border); border-radius: var(--radius);
-      padding: 24px 16px; text-align: center; cursor: pointer;
-      transition: all .15s; position: relative; color: var(--text-muted);
-    }
-    .upload-zone:hover, .upload-zone.drag-over {
-      border-color: #a1a1aa; background: var(--bg);
-    }
-    .upload-zone input[type=file] {
-      position: absolute; inset: 0; opacity: 0; cursor: pointer;
-    }
-    .upload-zone p { font-size: 13px; line-height: 1.5; }
-    .upload-zone strong { color: var(--text); font-weight: 600; }
-
-    .file-selected {
-      display: none; align-items: center; gap: 8px;
-      background: var(--bg); border: 1px solid var(--border);
-      border-radius: 6px; padding: 8px 12px; font-size: 13px; color: var(--text);
-    }
-    .file-selected.show { display: flex; }
-    .file-type-badge {
-      font-size: 10px; font-weight: 600; letter-spacing: .04em;
-      text-transform: uppercase; color: var(--text-muted);
-      border: 1px solid var(--border); border-radius: 4px;
-      padding: 2px 5px; flex-shrink: 0;
-    }
-
-    /* ── Columns detected ── */
-    #columns-detected {
-      display: none; margin-top: 8px;
-      font-size: 12px; color: var(--text-muted);
-    }
-    #columns-list {
-      font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text);
-    }
-
-    /* ── Inputs ── */
-    .hint { font-size: 12px; color: var(--text-muted); }
-
-    textarea {
-      width: 100%; font-family: inherit; font-size: 13px; line-height: 1.65;
-      padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius);
-      resize: vertical; color: var(--text); background: var(--surface);
-      outline: none; transition: border-color .15s;
-    }
-    textarea:focus { border-color: #a1a1aa; }
-    textarea#schema-input { font-family: 'JetBrains Mono', monospace; font-size: 12px; min-height: 200px; }
-    textarea#nl-rules { min-height: 72px; }
-
-    .or-divider {
-      display: flex; align-items: center; gap: 10px;
-      font-size: 11px; color: var(--text-muted); text-transform: uppercase;
-      letter-spacing: .05em; margin: 12px 0;
-    }
-    .or-divider::before, .or-divider::after {
-      content: ''; flex: 1; height: 1px; background: var(--border);
-    }
-
-    /* ── Infer / upload-schema buttons ── */
-    #infer-btn, .btn-secondary {
-      width: 100%; padding: 8px 12px;
-      background: var(--bg); border: 1px solid var(--border);
-      border-radius: var(--radius);
-      font-size: 13px; font-weight: 500; color: var(--text);
-      cursor: pointer; transition: all .15s;
-      display: flex; align-items: center; justify-content: center;
-      position: relative;
-    }
-    #infer-btn:hover:not(:disabled), .btn-secondary:hover { border-color: #a1a1aa; background: #f4f4f5; }
-    #infer-btn:disabled { opacity: .5; cursor: not-allowed; }
-    .btn-secondary input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-
-    #schema-file-name { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
-
-    /* ── Schema builder ── */
-    .builder-status { font-size: 12px; color: var(--text-muted); margin-top: 8px; min-height: 18px; }
-    .builder-status.error { color: #dc2626; }
-    .builder-section { display: none; margin-top: 16px; }
-    .builder-section.show { display: block; }
-    .builder-title { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
-    .builder-title small { font-weight: 400; font-size: 12px; color: var(--text-muted); }
-
-    .question, .rule-suggestion {
-      border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 12px; margin-bottom: 8px; background: var(--surface);
-    }
-    .question.needs-answer { border-color: #f59e0b; background: #fffbeb; }
-    .question-text { font-size: 13px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
-    .question-why { font-size: 12px; color: var(--text-muted); line-height: 1.5; margin: 3px 0 8px; overflow-wrap: anywhere; }
-    .question-option {
-      display: flex; align-items: flex-start; gap: 8px; font-size: 13px;
-      padding: 4px 0; cursor: pointer; line-height: 1.4; overflow-wrap: anywhere;
-    }
-    .question-option input { margin-top: 3px; flex-shrink: 0; }
-    .suggested { font-size: 11px; color: var(--green); font-weight: 600; margin-left: 4px; white-space: nowrap; }
-
-    .rule-label { font-weight: 500; }
-    .rule-count { font-size: 12px; color: var(--text-muted); display: block; margin-top: 2px; }
-    .rule-examples { list-style: none; margin: 6px 0 0 24px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-muted); }
-    .rule-examples li { padding: 1px 0; overflow-wrap: anywhere; }
-
-    .decision-list { list-style: none; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
-    .decision-list li { padding: 8px 12px; font-size: 12px; line-height: 1.5; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
-    .decision-list li:first-child { border-top: 0; }
-    .decision-column { font-family: 'JetBrains Mono', monospace; font-size: 11px; margin-right: 6px; }
-    .decision-reason { color: var(--text-muted); display: block; }
-
-    .column-card {
-      border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 12px; margin-bottom: 8px; background: var(--surface);
-    }
-    .column-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-    .column-name { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
-    .column-required { display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; flex-shrink: 0; }
-    .column-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .column-field { display: block; font-size: 11px; color: var(--text-muted); min-width: 0; }
-    .column-field.wide { grid-column: 1 / -1; }
-    .column-field input, .column-field select {
-      display: block; width: 100%; margin-top: 3px; padding: 6px 8px;
-      font-family: inherit; font-size: 12px; color: var(--text);
-      background: var(--surface); border: 1px solid var(--border); border-radius: 6px; outline: none;
-    }
-    .column-field input:focus, .column-field select:focus { border-color: #a1a1aa; }
-
-    details.advanced { margin-top: 16px; }
-    details.advanced summary { font-size: 12px; font-weight: 500; color: var(--text-muted); cursor: pointer; margin-bottom: 10px; }
+    main { max-width: 640px; width: 100%; margin: 0 auto; padding: 32px 32px 80px; }
 
     /* ── Step indicator ── */
     .steps {
       display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
-      font-size: 12px; font-weight: 500; color: var(--text-muted);
-      margin-bottom: 16px;
+      font-size: 12px; font-weight: 500; color: var(--text-muted); margin-bottom: 16px;
     }
     .step-item { display: flex; align-items: center; gap: 6px; }
     .step-item.current { color: var(--text); font-weight: 600; }
@@ -238,56 +66,164 @@
     .step-item.done .step-dot { background: var(--green); border-color: var(--green); color: #fff; }
     .step-sep { color: var(--border); }
 
-    /* ── Mode selector ── */
+    .file-selected {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 20px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 6px; padding: 8px 12px; font-size: 13px;
+    }
+    .file-type-badge {
+      font-size: 10px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+      color: var(--text-muted); border: 1px solid var(--border); border-radius: 4px; padding: 2px 5px;
+    }
+
+    /* ── The conversation ── */
+    #conversation { display: flex; flex-direction: column; gap: 14px; }
+    .turn { display: flex; flex-direction: column; gap: 10px; }
+
+    .msg { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.55; }
+    .msg-agent::before {
+      content: ''; width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0; margin-top: 1px;
+      background: radial-gradient(circle at 35% 35%, #52525b, var(--accent));
+    }
+    .msg-agent .msg-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .msg-you { justify-content: flex-end; }
+    .msg-you .msg-body {
+      background: var(--accent); color: #fff; border-radius: 14px 14px 4px 14px;
+      padding: 7px 12px; font-size: 13px; max-width: 85%; overflow-wrap: anywhere;
+    }
+    .indent { margin-left: 32px; }
+
+    .working { display: inline-flex; align-items: center; gap: 8px; color: var(--text-muted); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .dot-spin {
+      width: 12px; height: 12px; border-radius: 50%;
+      border: 2px solid var(--border); border-top-color: var(--text-muted);
+      animation: spin .7s linear infinite;
+    }
+
+    .fade-in { animation: rise .35s ease both; }
+    @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) {
+      .fade-in, .dot-spin, .spinner { animation: none; }
+    }
+
+    /* Columns, as the agent reads them */
+    .column-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .chip {
+      display: flex; align-items: flex-start; gap: 8px; text-align: left;
+      border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+      padding: 8px 10px; font: inherit; color: inherit; cursor: pointer; min-width: 0;
+      transition: border-color .15s;
+    }
+    .chip:hover { border-color: #a1a1aa; }
+    .chip-mark {
+      width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0; margin-top: 1px;
+      display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700;
+      background: #dcfce7; color: var(--green);
+    }
+    .chip.asking .chip-mark { background: #fef3c7; color: #b45309; }
+    .chip-text { min-width: 0; }
+    .chip-name { display: block; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
+    .chip-desc { display: block; font-size: 12px; color: var(--text-muted); line-height: 1.4; }
+
+    /* Cards the agent asks with */
+    .ask {
+      border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+      padding: 14px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .ask.needs-answer { border-color: var(--amber); background: #fffbeb; }
+    .ask-count { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
+    .question-text { font-size: 14px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+    .question-why { font-size: 12px; color: var(--text-muted); line-height: 1.5; overflow-wrap: anywhere; }
+    .question-option {
+      display: flex; align-items: flex-start; gap: 8px; font-size: 13px;
+      padding: 4px 0; cursor: pointer; line-height: 1.4; overflow-wrap: anywhere;
+    }
+    .question-option input { margin-top: 3px; flex-shrink: 0; }
+    .suggested { font-size: 11px; color: var(--green); font-weight: 600; margin-left: 4px; white-space: nowrap; }
+
+    .rule-suggestion { border-top: 1px solid var(--border); padding-top: 8px; }
+    .rule-suggestion:first-of-type { border-top: 0; padding-top: 0; }
+    .rule-label { font-weight: 500; }
+    .rule-count { font-size: 12px; color: var(--text-muted); display: block; margin-top: 2px; }
+    .rule-examples { list-style: none; margin: 4px 0 0 24px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-muted); }
+    .rule-examples li { padding: 1px 0; overflow-wrap: anywhere; }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn {
+      padding: 7px 14px; border-radius: var(--radius); font: inherit; font-size: 13px; font-weight: 500;
+      cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      transition: background .15s, border-color .15s;
+    }
+    .btn:hover:not(:disabled) { border-color: #a1a1aa; background: #f4f4f5; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .link {
+      background: none; border: 0; padding: 0; font: inherit; font-size: 12px;
+      color: var(--blue); cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+    }
+    .skip-ahead { align-self: flex-start; margin-left: 32px; }
+
+    /* A finished step, shrunk to what was decided */
+    .summary {
+      display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap;
+      font-size: 13px; color: var(--text-muted); line-height: 1.5; margin-left: 32px;
+    }
+    .summary strong { color: var(--text); font-weight: 500; }
+    .summary-tick { color: var(--green); font-weight: 700; }
+
+    textarea {
+      width: 100%; font-family: inherit; font-size: 13px; line-height: 1.6;
+      padding: 9px 11px; border: 1px solid var(--border); border-radius: var(--radius);
+      resize: vertical; color: var(--text); background: var(--surface); outline: none;
+    }
+    textarea:focus { border-color: #a1a1aa; }
+    textarea#nl-rules { min-height: 60px; }
+    textarea#schema-input { font-family: 'JetBrains Mono', monospace; font-size: 12px; min-height: 200px; }
+    .reply-list { margin: 4px 0 0 18px; }
+    .reply-list li { margin: 2px 0; }
+
+    /* Run */
     .mode-group { display: flex; flex-direction: column; gap: 6px; }
     .mode-card { cursor: pointer; }
-    .mode-card input[type=radio] { display: none; }
+    .mode-card input[type=radio] { position: absolute; opacity: 0; pointer-events: none; }
     .mode-body {
-      border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 10px 12px; display: flex; align-items: flex-start; gap: 10px;
-      transition: border-color .15s; background: var(--surface);
+      border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+      padding: 9px 12px; transition: border-color .15s;
     }
     .mode-card:hover .mode-body { border-color: #a1a1aa; }
-    .mode-card input:checked + .mode-body { border-color: var(--accent); background: var(--bg); }
-    .mode-dot {
-      width: 8px; height: 8px; border-radius: 50%;
-      flex-shrink: 0; margin-top: 5px;
-    }
-    .mode-card:nth-child(1) .mode-dot { background: #a1a1aa; }
-    .mode-card:nth-child(2) .mode-dot { background: var(--blue); }
-    .mode-card:nth-child(3) .mode-dot { background: var(--green); }
-    .mode-info { flex: 1; }
-    .mode-name { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 2px; }
+    .mode-card input:checked + .mode-body { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+    .mode-card input:focus-visible + .mode-body { outline: 2px solid var(--blue); outline-offset: 2px; }
+    .mode-name { font-size: 13px; font-weight: 600; }
     .mode-desc { font-size: 12px; color: var(--text-muted); line-height: 1.5; }
 
-    /* ── Run button ── */
     #run-btn {
-      width: 100%; padding: 11px;
-      background: var(--accent); color: white;
-      border: none; border-radius: var(--radius);
-      font-size: 14px; font-weight: 600; cursor: pointer;
-      transition: background .15s;
+      width: 100%; padding: 11px; background: var(--accent); color: white;
+      border: none; border-radius: var(--radius); font-size: 14px; font-weight: 600; cursor: pointer;
       display: flex; align-items: center; justify-content: center; gap: 8px;
     }
     #run-btn:hover:not(:disabled) { background: var(--accent-hover); }
     #run-btn:disabled { opacity: .5; cursor: not-allowed; }
+    .spinner {
+      width: 14px; height: 14px; flex-shrink: 0; display: none;
+      border: 2px solid rgba(255,255,255,.3); border-top-color: white; border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    #run-btn.running .spinner { display: block; }
     .limit-note {
       font-size: 13px; line-height: 1.5; color: #92400e;
       background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius); padding: 10px 12px;
     }
     .limit-note:empty { display: none; }
 
-    /* ── Your own API key (optional) ── */
-    details.own-key {
-      border: 1px solid var(--border); border-radius: var(--radius);
-      background: var(--surface); padding: 10px 12px;
-    }
-    details.own-key summary { font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer; }
+    details.own-key { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 10px 12px; }
+    details.own-key summary { font-size: 13px; font-weight: 600; cursor: pointer; }
     details.own-key .own-key-body { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
-    details.own-key p { font-size: 12px; color: var(--text-muted); line-height: 1.5; margin: 0; }
+    details.own-key p { font-size: 12px; color: var(--text-muted); line-height: 1.5; }
     details.own-key a { color: var(--blue); }
     #api-key {
-      width: 100%; box-sizing: border-box; padding: 8px 10px; font: inherit; font-size: 13px;
+      width: 100%; padding: 8px 10px; font: inherit; font-size: 13px;
       border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text);
     }
     #api-key:focus { outline: 2px solid var(--blue); outline-offset: -1px; }
@@ -295,73 +231,48 @@
     .key-note { font-size: 12px; line-height: 1.5; color: #b91c1c; }
     .key-note:empty { display: none; }
 
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .spinner {
-      width: 14px; height: 14px; flex-shrink: 0;
-      border: 2px solid rgba(255,255,255,.3);
-      border-top-color: white; border-radius: 50%;
-      animation: spin .7s linear infinite; display: none;
+    /* Everything the agent will check, for anyone who wants the detail */
+    details.checks {
+      margin-top: 24px; border: 1px solid var(--border); border-radius: var(--radius);
+      background: var(--surface); padding: 12px 14px;
     }
-    #run-btn.running .spinner { display: block; }
+    details.checks > summary { font-size: 13px; font-weight: 600; cursor: pointer; }
+    details.checks > summary small { font-weight: 400; color: var(--text-muted); }
+    .checks-body { display: flex; flex-direction: column; gap: 16px; margin-top: 12px; }
+    .section-title { font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+    .column-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin-bottom: 8px; }
+    .column-card.highlight { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+    .column-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .column-name { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
+    .column-required { display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; }
+    .column-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .column-field { display: block; font-size: 11px; color: var(--text-muted); min-width: 0; }
+    .column-field.wide { grid-column: 1 / -1; }
+    .column-field input, .column-field select {
+      display: block; width: 100%; margin-top: 3px; padding: 6px 8px; font-family: inherit; font-size: 12px;
+      color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; outline: none;
+    }
+    .decision-list { list-style: none; border: 1px solid var(--border); border-radius: var(--radius); }
+    .decision-list li { padding: 8px 12px; font-size: 12px; line-height: 1.5; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+    .decision-list li:first-child { border-top: 0; }
+    .decision-column { font-family: 'JetBrains Mono', monospace; font-size: 11px; margin-right: 6px; }
+    .decision-reason { color: var(--text-muted); display: block; }
+    .file-button { position: relative; display: inline-block; }
+    .file-button input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    #schema-file-name { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+    .hint { font-size: 12px; color: var(--text-muted); line-height: 1.5; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .error { color: #dc2626; }
 
-    /* ── Guide tab ── */
-    #page-guide {
-      display: none; max-width: 800px;
-      margin: 32px auto; padding: 0 32px 64px;
-    }
-    #page-guide.active { display: block; }
-
-    .guide-section { margin-bottom: 40px; }
-    .guide-section h2 {
-      font-size: 15px; font-weight: 700; letter-spacing: -.01em;
-      margin-bottom: 14px; color: var(--text);
-    }
-    .guide-section p { font-size: 14px; color: #52525b; line-height: 1.7; margin-bottom: 10px; }
-    .guide-section ul { padding-left: 18px; }
-    .guide-section li { font-size: 14px; color: #52525b; line-height: 1.8; }
-    .guide-divider { border: none; border-top: 1px solid var(--border); margin: 40px 0; }
-
-    .step-row { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
-    .step-num-sm {
-      min-width: 22px; height: 22px;
-      background: var(--border); color: var(--text-muted);
-      border-radius: 50%; display: flex; align-items: center; justify-content: center;
-      font-size: 11px; font-weight: 700; margin-top: 2px; flex-shrink: 0;
-    }
-    .step-text { font-size: 14px; color: #52525b; line-height: 1.7; }
-
-    .code-block {
-      background: #09090b; color: #e4e4e7;
-      border: 1px solid #27272a; border-radius: var(--radius);
-      padding: 16px 18px;
-      font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.7;
-      overflow-x: auto; margin: 10px 0;
-    }
-    .code-block .comment { color: #3f3f46; }
-    .code-block .key     { color: #38bdf8; }
-    .code-block .string  { color: #818cf8; }
-    .code-block .number  { color: #4ade80; }
-    .code-block .bool    { color: #fbbf24; }
-
-    .rule-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 10px 0; }
-    .rule-table th {
-      text-align: left; padding: 8px 12px;
-      background: var(--bg); color: var(--text-muted);
-      font-weight: 600; border-bottom: 1px solid var(--border);
-      font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
-    }
-    .rule-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); color: #52525b; vertical-align: top; }
-    .rule-table tr:last-child td { border-bottom: none; }
-    code {
-      font-family: 'JetBrains Mono', monospace; font-size: .87em;
-      background: var(--bg); padding: 1px 5px;
-      border: 1px solid var(--border); border-radius: 4px;
-    }
+    #expired-card { display: none; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 20px; }
 
     @media (max-width: 768px) {
-      #page-agent { padding: 16px; }
-      .tabs, nav.topnav { padding: 0 16px; }
-      #page-guide { padding: 0 16px 48px; }
+      main { padding: 16px 16px 64px; }
+      nav.topnav { padding: 0 16px; }
+    }
+    @media (max-width: 480px) {
+      .column-chips, .column-fields { grid-template-columns: minmax(0, 1fr); }
+      .indent, .summary, .skip-ahead { margin-left: 0; }
     }
   </style>
 </head>
@@ -375,147 +286,139 @@
   </div>
 </nav>
 
-<div id="page-agent" class="page active">
+<main>
   <div class="steps">
     <span class="step-item done"><span class="step-dot">&#10003;</span>Upload</span>
     <span class="step-sep">/</span>
     <span class="step-item current"><span class="step-dot">2</span>Schema</span>
     <span class="step-sep">/</span>
-    <span class="step-item "><span class="step-dot">3</span>Clean</span>
+    <span class="step-item"><span class="step-dot">3</span>Clean</span>
   </div>
 
-  <div class="file-selected show" id="file-badge" style="margin-bottom:16px;">
+  <div class="file-selected" id="file-badge">
     <span class="file-type-badge">CSV</span>
     <span id="file-name">Loading your file...</span>
   </div>
 
-  <div class="card" id="schema-card">
+  <div id="flow">
+    <!-- Each step is built by render() from the state below: reached steps fade in, finished ones shrink. -->
+    <div id="conversation" aria-live="polite"></div>
 
-    <!-- Rules + Schema -->
-    <div>
-      <div class="field-label">1 — Define Your Schema</div>
-      <p class="hint" style="margin-bottom:8px">We've scanned your file. Answer anything we couldn't work out, and add rules in plain English if you have them.</p>
-      <textarea id="nl-rules" placeholder="Optional. e.g. price must be positive, email is required, category must be Electronics or Sports..."></textarea>
-      <button id="infer-btn" onclick="generateSchema()" style="margin-top:8px;">
-        <span id="infer-text">Apply My Rules</span>
-      </button>
-      <div class="builder-status" id="builder-status"></div>
-
-      <div class="builder-section" id="questions-section">
-        <div class="builder-title">A few questions <small id="questions-note"></small></div>
-        <div id="questions-list"></div>
-      </div>
-
-      <div class="builder-section" id="rules-section">
-        <div class="builder-title">Problems your rules don't cover <small id="rules-note"></small></div>
-        <div id="rules-list"></div>
-      </div>
-
-      <div class="builder-section" id="columns-section">
-        <div class="builder-title">Columns <small>Change anything here. It's what the agent will enforce.</small></div>
-        <div id="columns-editor"></div>
-      </div>
-
-      <div class="builder-section" id="decisions-section">
-        <div class="builder-title">What we decided <small>and why</small></div>
-        <ul class="decision-list" id="decisions-list"></ul>
-      </div>
-
-      <details class="advanced">
-        <summary>Advanced: use a schema JSON file or edit the JSON</summary>
-        <button class="btn-secondary" style="margin-bottom:10px;">
-          <input type="file" id="schema-file" accept=".json">
-          <span>Upload Schema JSON File</span>
-        </button>
-        <div id="schema-file-name"></div>
-        <textarea id="schema-input" spellcheck="false" placeholder="Upload a CSV and your schema appears here."></textarea>
-      </details>
-    </div>
-
-    <!-- Mode -->
-    <div>
-      <div class="field-label">2 — Choose Mode</div>
-      <div class="mode-group">
-        <label class="mode-card">
-          <input type="radio" name="mode" value="audit">
-          <div class="mode-body">
-            <div class="mode-dot"></div>
-            <div class="mode-info">
-              <div class="mode-name">Audit Only</div>
-              <div class="mode-desc">Validate and return an error report. Data is never changed.</div>
-            </div>
-          </div>
-        </label>
-        <label class="mode-card">
-          <input type="radio" name="mode" value="clean" checked>
-          <div class="mode-body">
-            <div class="mode-dot"></div>
-            <div class="mode-info">
-              <div class="mode-name">Clean + Report</div>
-              <div class="mode-desc">Fix safe errors automatically. Flag the rest for review.</div>
-            </div>
-          </div>
-        </label>
-        <label class="mode-card">
-          <input type="radio" name="mode" value="strict">
-          <div class="mode-body">
-            <div class="mode-dot"></div>
-            <div class="mode-info">
-              <div class="mode-name">Strict Clean</div>
-              <div class="mode-desc">Output only fully valid rows. Remove the rest.</div>
-            </div>
-          </div>
-        </label>
-      </div>
-    </div>
-
-    <details class="own-key" id="own-key">
-      <summary>Use your own Anthropic API key (optional)</summary>
-      <div class="own-key-body">
-        <p>With your own key, runs don't count toward the free limit, and Anthropic bills your account:
-          under a cent for a small file, and about 2 to 5 cents for 30,000 rows.
-          You can create a key in the <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Anthropic console</a>.</p>
-        <input type="password" id="api-key" placeholder="sk-ant-..." autocomplete="off" spellcheck="false" aria-label="Your Anthropic API key">
-        <label class="own-key-remember"><input type="checkbox" id="remember-key"> Remember it in this browser</label>
-        <p>The key is used for this run only and is never saved on our server.
-          If you tick the box, it's kept in this browser only; leave it unticked on a shared computer.</p>
-        <div class="key-note" id="key-note" role="alert"></div>
+    <details class="checks" id="checks" hidden>
+      <summary>What I'll check <small id="checks-count"></small></summary>
+      <div class="checks-body">
+        <div>
+          <div class="section-title">Columns <small class="hint">Change anything here. It's what the agent will enforce.</small></div>
+          <div id="columns-editor"></div>
+        </div>
+        <div id="decisions-section" hidden>
+          <div class="section-title">Why I chose these</div>
+          <ul class="decision-list" id="decisions-list"></ul>
+        </div>
+        <div>
+          <div class="section-title">Schema JSON</div>
+          <p class="hint" style="margin-bottom:8px">For anyone who has a schema file already, or prefers editing it directly.</p>
+          <span class="file-button btn"><input type="file" id="schema-file" accept=".json" aria-label="Upload a schema JSON file">Upload a schema JSON file</span>
+          <div id="schema-file-name"></div>
+          <textarea id="schema-input" spellcheck="false" aria-label="Schema JSON" style="margin-top:8px"></textarea>
+        </div>
       </div>
     </details>
-
-    <div class="limit-note" id="limit-note" role="alert"></div>
-
-    <button id="run-btn" onclick="startClean()">
-      <div class="spinner"></div>
-      <span id="btn-text">Run Agent</span>
-    </button>
-
   </div>
 
-  <div class="card" id="expired-card" style="display:none;">
-    <div>
-      <div class="builder-title">We couldn't find that upload</div>
-      <p class="hint" id="expired-message" style="margin-bottom:12px;"></p>
-      <a href="/app" class="btn-secondary" style="text-decoration:none;">Upload your CSV</a>
+  <div id="expired-card">
+    <div class="section-title">We couldn't find that upload</div>
+    <p class="hint" id="expired-message" style="margin-bottom:12px;"></p>
+    <a href="/app" class="btn">Upload your CSV</a>
+  </div>
+</main>
+
+<!-- The run step's controls live here and are moved into the conversation when it's reached,
+     so the key field and the chosen mode keep their values however often the steps redraw. -->
+<div id="run-controls" hidden>
+  <div class="mode-group" role="radiogroup" aria-label="How to handle what I find">
+    <label class="mode-card">
+      <input type="radio" name="mode" value="clean" checked>
+      <div class="mode-body">
+        <div class="mode-name">Fix what's safe, flag the rest</div>
+        <div class="mode-desc">Typos, casing and formats are fixed. Anything that needs a person is flagged, and every row is kept.</div>
+      </div>
+    </label>
+    <label class="mode-card">
+      <input type="radio" name="mode" value="audit">
+      <div class="mode-body">
+        <div class="mode-name">Only report</div>
+        <div class="mode-desc">Nothing in your data changes. You get the error report.</div>
+      </div>
+    </label>
+    <label class="mode-card">
+      <input type="radio" name="mode" value="strict">
+      <div class="mode-body">
+        <div class="mode-name">Strict</div>
+        <div class="mode-desc">Fix what's safe, then leave out every row that still has a problem.</div>
+      </div>
+    </label>
+  </div>
+
+  <details class="own-key" id="own-key">
+    <summary>Use your own Anthropic API key (optional)</summary>
+    <div class="own-key-body">
+      <p>With your own key, runs don't count toward the free limit, and Anthropic bills your account:
+        under a cent for a small file, and about 2 to 5 cents for 30,000 rows.
+        You can create a key in the <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Anthropic console</a>.</p>
+      <input type="password" id="api-key" placeholder="sk-ant-..." autocomplete="off" spellcheck="false" aria-label="Your Anthropic API key">
+      <label class="own-key-remember"><input type="checkbox" id="remember-key"> Remember it in this browser</label>
+      <p>The key is used for this run only and is never saved on our server.
+        If you tick the box, it's kept in this browser only; leave it unticked on a shared computer.</p>
+      <div class="key-note" id="key-note" role="alert"></div>
     </div>
-  </div>
+  </details>
 
+  <div class="limit-note" id="limit-note" role="alert"></div>
+
+  <button id="run-btn" type="button">
+    <div class="spinner"></div>
+    <span id="btn-text">Run Agent</span>
+  </button>
 </div>
 
 <script>
   const uploadId = new URLSearchParams(location.search).get('upload');
 
+  // ── State. What the page shows is worked out from this, so going back never loses later answers. ──
+  const state = {
+    upload: null,
+    scanned: false,
+    scanError: '',
+    questions: [],
+    answers: {},            // question id → chosen option
+    confirmed: new Set(),   // questions the person has moved past
+    decisions: [],
+    rules: { status: 'idle', list: [], chosen: {} },
+    rulesConfirmed: false,
+    notes: [],              // [{ text, reply: [lines], error }]
+    notesBusy: false,
+    noteDraft: '',
+    notesConfirmed: false,
+    skipNote: '',
+  };
   let schemaIsManual = false;
-  let currentQuestions = [];
-  const answers = {};
-  // Rules the agent noticed: Claude proposes them, the server tests each on every row.
-  let ruleSuggestions = [];
-  const ruleChosen = {};
+  const seen = new Set();   // keys of what has already faded in, so a redraw doesn't animate it again
 
   function el(tag, props = {}, ...children) {
     const node = document.createElement(tag);
-    Object.assign(node, props);
-    node.append(...children);
+    for (const [key, value] of Object.entries(props)) {
+      if (key.includes('-')) node.setAttribute(key, value);  // aria-label and the like are attributes
+      else node[key] = value;
+    }
+    node.append(...children.filter(c => c !== null && c !== undefined && c !== false));
+    return node;
+  }
+
+  const runControls = document.getElementById('run-controls');  // kept, since a redraw detaches it
+
+  function fresh(node, key) {
+    if (!seen.has(key)) { seen.add(key); node.classList.add('fade-in'); }
     return node;
   }
 
@@ -532,63 +435,164 @@
     document.getElementById('schema-input').value = JSON.stringify(schema, null, 2);
   }
 
-  function setBuilderStatus(message, isError = false) {
-    const status = document.getElementById('builder-status');
-    status.textContent = message;
-    status.classList.toggle('error', isError);
-  }
+  function plural(n, one, many) { return `${n.toLocaleString()} ${n === 1 ? one : many}`; }
 
-  async function generateSchema(firstScan = false) {
-    const rules = document.getElementById('nl-rules').value.trim();
-    if (!firstScan && !rules) { alert('Write a rule first. Your file has already been scanned.'); return; }
-
-    const btn  = document.getElementById('infer-btn');
-    const text = document.getElementById('infer-text');
-    btn.disabled = true;
-    if (!firstScan) text.textContent = 'Applying...';
-    setBuilderStatus(firstScan ? 'Scanning your file...' : 'Applying your rules...');
-
-    try {
-      const form = new FormData();
-      form.append('upload_id', uploadId);
-      form.append('rules', firstScan ? '' : rules);
-      const res = await fetch('/infer-schema', { method: 'POST', body: form });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.detail || 'Failed'); }
-      const draft = await res.json();
-
-      // Applying rules keeps the answers already given.
-      const previous = { ...answers };
-      const hadManualEdits = schemaIsManual;
-      writeSchema(draft.schema);
-      schemaIsManual = false;
-      currentQuestions = draft.questions;
-      for (const key of Object.keys(answers)) delete answers[key];
-      for (const q of currentQuestions) {
-        if (previous[q.id] !== undefined) answerQuestion(q, previous[q.id]);
-        else if (q.recommended !== null && q.recommended !== undefined) answers[q.id] = q.recommended;
-      }
-      applyRuleChoices();
-      renderQuestions();
-      renderColumns();
-      renderDecisions(draft.decisions);
-      if (firstScan) findRules();
-      setBuilderStatus(firstScan ? '' : hadManualEdits
-        ? 'Rules applied. This rebuilt the columns, so re-check any edits you made by hand.'
-        : 'Rules applied.');
-    } catch(e) {
-      setBuilderStatus('Could not build a schema: ' + e.message, true);
-    } finally {
-      btn.disabled = false;
-      text.textContent = 'Apply My Rules';
+  // ── What each column will be checked for, in plain words ──
+  function describe(spec) {
+    const parts = [];
+    if (spec.dtype === 'date') {
+      parts.push('Date' + ({ YMD: ', year first', DMY: ', day first', MDY: ', month first' }[spec.date_format] || ''));
+    } else if (spec.dtype === 'int' || spec.dtype === 'float') {
+      let text = spec.dtype === 'int' ? 'Whole number' : 'Number';
+      const min = spec.min_value, max = spec.max_value;
+      if (min != null && max != null) text += ` from ${min} to ${max}`;
+      else if (min != null) text += ` of at least ${min}`;
+      else if (max != null) text += ` of at most ${max}`;
+      parts.push(text);
+    } else if (spec.allowed_values && spec.allowed_values.length) {
+      parts.push(`One of ${spec.allowed_values.length} values`);
+    } else if (spec.pattern) {
+      parts.push('Text in a set format');
+    } else {
+      parts.push('Text');
     }
+    parts.push(spec.nullable ? 'can be blank' : 'required');
+    return parts.join(', ');
   }
 
+  // ── Steps ──
+  const STEPS = ['questions', 'rules', 'notes', 'run'];
+
+  function unconfirmed() { return state.questions.filter(q => !state.confirmed.has(q.id)); }
   function unansweredQuestions() {
-    return currentQuestions.filter(q => q.required && answers[q.id] === undefined);
+    return state.questions.filter(q => q.required && state.answers[q.id] === undefined);
+  }
+  function rulesDone() {
+    if (state.rulesConfirmed) return true;
+    return state.rules.status === 'ready' && state.rules.list.length === 0 || state.rules.status === 'failed';
+  }
+  function stepDone(step) {
+    if (step === 'questions') return unconfirmed().length === 0;
+    if (step === 'rules') return rulesDone();
+    if (step === 'notes') return state.notesConfirmed;
+    return false;
+  }
+  function currentStep() { return STEPS.find(s => !stepDone(s)); }
+
+  function agent(...children) { return el('div', { className: 'msg msg-agent' }, el('div', { className: 'msg-body' }, ...children)); }
+  function you(text) { return el('div', { className: 'msg msg-you' }, el('div', { className: 'msg-body', textContent: text })); }
+  function working(text) { return el('span', { className: 'working' }, el('span', { className: 'dot-spin' }), text); }
+  function summary(text, onChange, label = 'Change') {
+    const line = el('div', { className: 'summary' }, el('span', { className: 'summary-tick', textContent: '✓' }), el('span', {}, ...[].concat(text)));
+    if (onChange) {
+      const link = el('button', { type: 'button', className: 'link', textContent: label });
+      link.addEventListener('click', onChange);
+      line.append(link);
+    }
+    return line;
+  }
+  function skipAhead() {
+    const button = el('button', { type: 'button', className: 'link skip-ahead', textContent: 'Use your suggestions for everything' });
+    button.addEventListener('click', useSuggestions);
+    return button;
+  }
+
+  function render() {
+    const box = document.getElementById('conversation');
+    box.replaceChildren();
+    if (state.scanError) {
+      box.append(agent(el('span', { className: 'error', textContent: "I couldn't read the columns: " + state.scanError })));
+      return;
+    }
+    box.append(renderReading());
+    if (!state.scanned) return;
+
+    const current = currentStep();
+    for (const step of STEPS) {
+      const reached = STEPS.indexOf(step) <= STEPS.indexOf(current);
+      if (!reached) break;
+      const node = { questions: renderQuestions, rules: renderRules, notes: renderNotes, run: renderRun }[step](step === current);
+      if (node) box.append(node);
+    }
+    renderChecks();
+  }
+
+  function renderReading() {
+    const turn = el('div', { className: 'turn' });
+    if (!state.scanned) {
+      turn.append(agent(working('Reading your file...')));
+      return turn;
+    }
+    const schema = readSchema();
+    const columns = Object.entries(schema ? schema.columns : {});
+    const asking = new Set(unconfirmed().map(q => q.column));
+    turn.append(fresh(agent(`I've read ${state.upload.filename}: ${plural(state.upload.rows, 'row', 'rows')}, ` +
+      `${plural(columns.length, 'column', 'columns')}. Here's what I'll check in each. Click one to change it.`), 'read'));
+
+    const chips = el('div', { className: 'column-chips indent', id: 'columns-section' });
+    columns.forEach(([name, spec], i) => {
+      const chip = el('button', { type: 'button', className: 'chip' + (asking.has(name) ? ' asking' : '') },
+        el('span', { className: 'chip-mark', textContent: asking.has(name) ? '?' : '✓', 'aria-hidden': 'true' }),
+        el('span', { className: 'visually-hidden', textContent: asking.has(name) ? 'Has a question: ' : '' }),
+        el('span', { className: 'chip-text' },
+          el('span', { className: 'chip-name', textContent: name }),
+          el('span', { className: 'chip-desc', textContent: describe(spec) })));
+      chip.addEventListener('click', () => openColumn(name));
+      if (!seen.has('chip:' + name)) chip.style.animationDelay = `${Math.min(i, 15) * 45}ms`;
+      chips.append(fresh(chip, 'chip:' + name));
+    });
+    turn.append(chips);
+    return turn;
+  }
+
+  // Step: questions, one at a time
+  function renderQuestions(open) {
+    const turn = el('div', { className: 'turn' });
+    if (!state.questions.length) {
+      turn.append(fresh(summary('Nothing about the columns needed asking.'), 'q-none'));
+      return turn;
+    }
+    for (const q of state.questions) {
+      if (!state.confirmed.has(q.id)) continue;
+      const answer = q.options[state.answers[q.id]];
+      turn.append(summary([el('strong', { textContent: q.column }), ': ' + (answer ? answer.label : 'not answered')],
+        () => { state.confirmed.delete(q.id); render(); }));
+    }
+    if (!open) return turn;
+
+    const waiting = unconfirmed();
+    const q = waiting[0];
+    const number = state.questions.indexOf(q) + 1;
+    if (state.confirmed.size === 0) {
+      turn.append(fresh(agent(state.questions.length === 1
+        ? "One thing I couldn't work out from the data:"
+        : `${state.questions.length} things I couldn't work out from the data. I've picked what I'd go with; change any that are wrong.`), 'q-intro'));
+    }
+    const card = el('div', { className: 'ask question indent' });
+    card.classList.toggle('needs-answer', Boolean(q.required) && state.answers[q.id] === undefined);
+    if (state.questions.length > 1) card.append(el('div', { className: 'ask-count', textContent: `Question ${number} of ${state.questions.length}` }));
+    card.append(
+      el('div', { className: 'question-text', textContent: q.question }),
+      el('div', { className: 'question-why', textContent: q.why }));
+    q.options.forEach((option, i) => {
+      const input = el('input', { type: 'radio', name: 'q-' + q.id, checked: state.answers[q.id] === i });
+      input.addEventListener('change', () => { answerQuestion(q, i); render(); });
+      const label = el('label', { className: 'question-option' }, input, el('span', { textContent: option.label }));
+      if (q.recommended === i) label.append(el('span', { className: 'suggested', textContent: 'Suggested' }));
+      card.append(label);
+    });
+    const next = el('button', { type: 'button', className: 'btn btn-primary', textContent: waiting.length > 1 ? 'Next' : 'Done',
+                                disabled: state.answers[q.id] === undefined });
+    next.addEventListener('click', () => { state.confirmed.add(q.id); render(); });
+    card.append(el('div', { className: 'actions' }, next));
+    turn.append(fresh(card, 'q:' + q.id), skipAhead());
+    if (state.skipNote) turn.append(el('div', { className: 'summary error', textContent: state.skipNote }));
+    return turn;
   }
 
   function answerQuestion(question, index) {
-    answers[question.id] = index;
+    state.answers[question.id] = index;
+    state.skipNote = '';
     const schema = readSchema();
     const column = schema && schema.columns[question.column];
     if (column) {
@@ -598,107 +602,254 @@
       }
       writeSchema(schema);
     }
-    renderQuestions();
-    renderColumns();
   }
 
-  function renderQuestions() {
-    const list = document.getElementById('questions-list');
-    list.replaceChildren();
-    document.getElementById('questions-section').classList.toggle('show', currentQuestions.length > 0);
-
-    const waiting = unansweredQuestions().length;
-    document.getElementById('questions-note').textContent = waiting
-      ? `${waiting} need${waiting === 1 ? 's' : ''} your answer before running`
-      : 'Our suggestions are selected. Change any that are wrong.';
-
-    for (const q of currentQuestions) {
-      const card = el('div', { className: 'question' },
-        el('div', { className: 'question-text', textContent: q.question }),
-        el('div', { className: 'question-why', textContent: q.why }));
-      card.classList.toggle('needs-answer', Boolean(q.required) && answers[q.id] === undefined);
-
-      q.options.forEach((option, i) => {
-        const input = el('input', { type: 'radio', name: 'q-' + q.id, checked: answers[q.id] === i });
-        input.addEventListener('change', () => answerQuestion(q, i));
-        const label = el('label', { className: 'question-option' }, input, el('span', { textContent: option.label }));
-        if (q.recommended === i) label.append(el('span', { className: 'suggested', textContent: 'Suggested' }));
-        card.append(label);
-      });
-      list.append(card);
+  // Step: rules the agent noticed. Claude proposes them; the server tests each on every row.
+  function renderRules(open) {
+    const turn = el('div', { className: 'turn' });
+    const { status, list, chosen } = state.rules;
+    if (!open) {
+      if (status === 'ready' && list.length) {
+        const picked = list.filter(s => chosen[s.id]);
+        turn.append(summary(picked.length
+          ? [`Flagging rows that break ${plural(picked.length, 'rule', 'rules')} I noticed: `, el('strong', { textContent: picked.map(s => s.description).join('; ') })]
+          : 'Not using the rules I noticed.', () => { state.rulesConfirmed = false; render(); }));
+      } else if (status === 'loading') {
+        turn.append(summary(working("Still looking for problems your rules don't cover. Anything I find will be added here.")));
+      } else if (status === 'failed') {
+        turn.append(fresh(summary("I couldn't look for other problems this time."), 'r-failed'));
+      } else {
+        turn.append(fresh(summary("I looked for problems your rules don't cover, and found nothing worth flagging."), 'r-none'));
+      }
+      return turn;
     }
+
+    if (status !== 'ready') {
+      turn.append(agent(working("Looking for problems your rules don't cover...")));
+      turn.append(skipAhead());
+      return turn;
+    }
+    turn.append(fresh(agent(`I noticed ${plural(list.length, 'rule', 'rules')} your file mostly follows, ` +
+      `and tested each on every row. Some rows break ${list.length === 1 ? 'it' : 'them'}. Should I flag those rows?`), 'r-intro'));
+    const card = el('div', { className: 'ask indent', id: 'rules-list' });
+    for (const s of list) {
+      const input = el('input', { type: 'checkbox', checked: Boolean(chosen[s.id]) });
+      input.addEventListener('change', () => { chosen[s.id] = input.checked; applyRuleChoices(); render(); });
+      const rows = s.breaks === 1 ? '1 row breaks it' : `${s.breaks.toLocaleString()} rows break it`;
+      card.append(el('div', { className: 'rule-suggestion' },
+        el('label', { className: 'question-option' }, input,
+          el('span', {},
+            el('span', { className: 'rule-label', textContent: s.description }),
+            el('span', { className: 'rule-count', textContent: `${rows}, out of ${s.checked.toLocaleString()} checked. ${s.why}` }))),
+        el('ul', { className: 'rule-examples' }, ...s.examples.map(x => el('li', { textContent: x })))));
+    }
+    const count = list.filter(s => chosen[s.id]).length;
+    const accept = el('button', { type: 'button', className: 'btn btn-primary',
+      textContent: count ? `Flag ${count === list.length && count > 1 ? 'all ' : ''}${plural(count, 'rule', 'rules')}` : 'Continue without them' });
+    accept.addEventListener('click', () => { state.rulesConfirmed = true; render(); });
+    card.append(el('div', { className: 'actions' }, accept));
+    turn.append(fresh(card, 'r-card'), skipAhead());
+    return turn;
+  }
+
+  // The ticked suggestions go into the schema: row rules into row_rules, limits onto their column.
+  function applyRuleChoices() {
+    const schema = readSchema();
+    const { list, chosen } = state.rules;
+    if (!schema || !list.length) return;
+    const suggested = new Set(list.filter(s => s.rule).map(s => JSON.stringify(s.rule)));
+    const kept = (schema.row_rules || []).filter(r => !suggested.has(JSON.stringify(r)));
+    schema.row_rules = [...kept, ...list.filter(s => s.rule && chosen[s.id]).map(s => s.rule)];
+    if (!schema.row_rules.length) delete schema.row_rules;
+    for (const s of list.filter(s => s.patch)) {
+      const column = schema.columns[s.column];
+      if (!column) continue;
+      for (const [key, value] of Object.entries(s.patch)) {
+        if (chosen[s.id]) column[key] = value;
+        else if (column[key] === value) delete column[key];
+      }
+    }
+    writeSchema(schema);
+    refreshEditor();
   }
 
   async function findRules() {
-    const section = document.getElementById('rules-section');
-    const note = document.getElementById('rules-note');
-    section.classList.add('show');
-    note.textContent = 'Looking through your file...';
+    state.rules.status = 'loading';
+    render();
     try {
       const form = new FormData();
       form.append('upload_id', uploadId);
       form.append('schema_json', document.getElementById('schema-input').value);
       const res = await fetch('/suggest-rules', { method: 'POST', body: form });
       if (!res.ok) throw new Error();
-      ruleSuggestions = (await res.json()).suggestions || [];
+      const reply = await res.json();
+      state.rules.list = reply.suggestions || [];
+      state.rules.status = reply.error ? 'failed' : 'ready';
     } catch (e) {
-      ruleSuggestions = [];
+      state.rules.status = 'failed';
     }
-    for (const s of ruleSuggestions) ruleChosen[s.id] = true;
+    for (const s of state.rules.list) state.rules.chosen[s.id] = true;
     applyRuleChoices();
-    renderRules();
-    renderColumns();
+    render();
   }
 
-  // The ticked suggestions go into the schema: row rules into row_rules, limits onto their column.
-  function applyRuleChoices() {
-    const schema = readSchema();
-    if (!schema || !ruleSuggestions.length) return;
-    const suggested = new Set(ruleSuggestions.filter(s => s.rule).map(s => JSON.stringify(s.rule)));
-    const kept = (schema.row_rules || []).filter(r => !suggested.has(JSON.stringify(r)));
-    const chosenRules = ruleSuggestions.filter(s => s.rule && ruleChosen[s.id]).map(s => s.rule);
-    schema.row_rules = [...kept, ...chosenRules];
-    if (!schema.row_rules.length) delete schema.row_rules;
-    for (const s of ruleSuggestions.filter(s => s.patch)) {
-      const column = schema.columns[s.column];
-      if (!column) continue;
-      for (const [key, value] of Object.entries(s.patch)) {
-        if (ruleChosen[s.id]) column[key] = value;
-        else if (column[key] === value) delete column[key];
+  // Step: anything else, in the person's own words
+  function renderNotes(open) {
+    const turn = el('div', { className: 'turn' });
+    if (open || state.notes.length) {
+      turn.append(fresh(agent('Anything else I should know? Rules in your own words work best, like ' +
+        '"price can\'t be over 500" or "notes can be blank".'), 'n-intro'));
+    }
+    state.notes.forEach((note, i) => {
+      turn.append(fresh(you(note.text), 'n-you:' + i));
+      if (note.error) {
+        turn.append(agent(el('span', { className: 'error', textContent: note.error })));
+      } else if (note.reply) {
+        const reply = note.reply.length
+          ? agent('Done. I changed:', el('ul', { className: 'reply-list' }, ...note.reply.map(line => el('li', { textContent: line }))))
+          : agent("That didn't change any checks. Try naming the column, like \"price can't be over 500\".");
+        turn.append(fresh(reply, 'n-reply:' + i));
+      } else {
+        turn.append(agent(working('Updating the checks...')));
       }
+    });
+    if (!open) {
+      if (!state.notes.length) turn.append(fresh(summary('Nothing else to add.', reopenNotes, 'Add something'), 'n-none'));
+      return turn;
     }
-    writeSchema(schema);
+    const box = el('textarea', { id: 'nl-rules', placeholder: "e.g. price can't be over 500, email is required, category is Electronics or Sports",
+                                 'aria-label': 'Anything else I should know?', value: state.noteDraft });
+    box.addEventListener('input', () => { state.noteDraft = box.value; });
+    const send = el('button', { type: 'button', className: 'btn', textContent: 'Send', disabled: state.notesBusy });
+    send.addEventListener('click', () => sendNote(box.value));
+    box.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) sendNote(box.value); });
+    const done = el('button', { type: 'button', className: 'btn btn-primary',
+      textContent: state.notes.length ? "That's everything" : 'Nothing else', disabled: state.notesBusy });
+    done.addEventListener('click', () => { state.notesConfirmed = true; render(); });
+    turn.append(fresh(el('div', { className: 'indent', style: 'display:flex;flex-direction:column;gap:8px' }, box,
+      el('div', { className: 'actions' }, send, done)), 'n-box'));
+    if (!state.notesBusy) turn.append(skipAhead());
+    return turn;
   }
 
-  function renderRules() {
-    const list = document.getElementById('rules-list');
-    const note = document.getElementById('rules-note');
-    list.replaceChildren();
-    document.getElementById('rules-section').classList.toggle('show', ruleSuggestions.length > 0);
-    note.textContent = 'The agent noticed these and tested each on every row. Ticked ones are flagged when it runs.';
-    for (const s of ruleSuggestions) {
-      const input = el('input', { type: 'checkbox', checked: Boolean(ruleChosen[s.id]) });
-      input.addEventListener('change', () => {
-        ruleChosen[s.id] = input.checked;
-        applyRuleChoices();
-        renderColumns();
-      });
-      const rows = s.breaks === 1 ? '1 row breaks it' : `${s.breaks.toLocaleString()} rows break it`;
-      const card = el('div', { className: 'rule-suggestion' },
-        el('label', { className: 'question-option' }, input,
-          el('span', {},
-            el('span', { className: 'rule-label', textContent: s.description }),
-            el('span', { className: 'rule-count', textContent: `${rows}, out of ${s.checked.toLocaleString()} checked. ${s.why}` }))),
-        el('ul', { className: 'rule-examples' }, ...s.examples.map(x => el('li', { textContent: x }))));
-      list.append(card);
+  function reopenNotes() { state.notesConfirmed = false; render(); }
+
+  async function sendNote(text) {
+    text = text.trim();
+    if (!text || state.notesBusy) return;
+    const note = { text };
+    state.notes.push(note);
+    state.noteDraft = '';
+    state.notesBusy = true;
+    render();
+    try {
+      const before = new Set(state.decisions.map(d => JSON.stringify(d)));
+      const rules = state.notes.filter(n => !n.error).map(n => n.text).join('\n');
+      const draft = await fetchDraft(rules);
+      const hadManualEdits = schemaIsManual;
+      useDraft(draft);
+      note.reply = state.decisions.filter(d => !before.has(JSON.stringify(d))).map(d => `${d.column}: ${d.decision}`);
+      if (hadManualEdits) note.reply.push('I rebuilt the columns from your file, so check any edits you made by hand.');
+    } catch (e) {
+      note.error = "I couldn't apply that: " + e.message;
+    } finally {
+      state.notesBusy = false;
+      render();
     }
   }
 
-  function renderDecisions(decisions) {
+  // Step: run
+  function renderRun(open) {
+    const turn = el('div', { className: 'turn' });
+    turn.append(fresh(agent("That's everything I need. How should I handle what I find?"), 'run-intro'));
+    runControls.hidden = false;
+    runControls.className = 'indent';
+    runControls.style.cssText = 'display:flex;flex-direction:column;gap:10px';
+    turn.append(fresh(runControls, 'run-controls'));
+    return turn;
+  }
+
+  function useSuggestions() {
+    for (const q of state.questions) {
+      if (state.answers[q.id] !== undefined) state.confirmed.add(q.id);
+    }
+    const left = unansweredQuestions();
+    state.skipNote = left.length ? `This one has no suggestion, so I need your answer before running.` : '';
+    state.rulesConfirmed = true;
+    state.notesConfirmed = true;
+    render();
+  }
+
+  // ── Building the draft ──
+  async function fetchDraft(rules = '') {
+    const form = new FormData();
+    form.append('upload_id', uploadId);
+    form.append('rules', rules);
+    const res = await fetch('/infer-schema', { method: 'POST', body: form });
+    if (!res.ok) { const err = await res.json(); throw new Error(err.detail || 'Failed'); }
+    return res.json();
+  }
+
+  // A new draft keeps the answers already given and the rules already ticked.
+  function useDraft(draft) {
+    writeSchema(draft.schema);
+    schemaIsManual = false;
+    const previous = { ...state.answers };
+    const wasConfirmed = new Set(state.confirmed);
+    state.questions = draft.questions;
+    state.answers = {};
+    state.confirmed = new Set();
+    for (const q of state.questions) {
+      if (previous[q.id] !== undefined) answerQuestion(q, previous[q.id]);
+      else if (q.recommended !== null && q.recommended !== undefined) state.answers[q.id] = q.recommended;
+      if (wasConfirmed.has(q.id)) state.confirmed.add(q.id);
+    }
+    state.decisions = draft.decisions;
+    applyRuleChoices();
+    refreshEditor();
+  }
+
+  // ── What I'll check: the detailed editor ──
+  function renderChecks() {
+    const schema = readSchema();
+    const checks = document.getElementById('checks');
+    checks.hidden = !schema;
+    if (!schema) return;
+    const n = Object.keys(schema.columns).length;
+    const rules = (schema.row_rules || []).length;
+    document.getElementById('checks-count').textContent =
+      `· ${plural(n, 'column', 'columns')}${rules ? ', ' + plural(rules, 'row rule', 'row rules') : ''}`;
+  }
+
+  // The editor is drawn when it's opened and when the schema changes from outside it, never while
+  // someone is typing in it, so a redraw can't take their cursor away.
+  function refreshEditor() {
+    if (!document.getElementById('checks').open) return;
+    renderColumnEditor();
+    renderDecisions();
+  }
+
+  function openColumn(name) {
+    const checks = document.getElementById('checks');
+    checks.open = true;
+    renderColumnEditor();
+    renderDecisions();
+    const card = document.querySelector(`.column-card[data-column="${CSS.escape(name)}"]`);
+    if (!card) return;
+    card.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    card.classList.add('highlight');
+    setTimeout(() => card.classList.remove('highlight'), 1600);
+  }
+
+  document.getElementById('checks').addEventListener('toggle', e => {
+    if (e.target.open) { renderColumnEditor(); renderDecisions(); }
+  });
+
+  function renderDecisions() {
     const list = document.getElementById('decisions-list');
     list.replaceChildren();
-    document.getElementById('decisions-section').classList.toggle('show', decisions.length > 0);
-    for (const d of decisions) {
+    document.getElementById('decisions-section').hidden = !state.decisions.length;
+    for (const d of state.decisions) {
       list.append(el('li', {},
         el('span', { className: 'decision-column', textContent: d.column }),
         el('span', { textContent: d.decision }),
@@ -709,10 +860,11 @@
   function setField(name, key, value) {
     const schema = readSchema();
     if (!schema) return;
-    if (value === '' || value === null) delete schema.columns[name][key];
+    if (value === null || value === '' || Number.isNaN(value)) delete schema.columns[name][key];
     else schema.columns[name][key] = value;
     writeSchema(schema);
     schemaIsManual = true;
+    render();
   }
 
   function field(label, input, wide = false) {
@@ -733,11 +885,10 @@
     return input;
   }
 
-  function renderColumns() {
+  function renderColumnEditor() {
     const editor = document.getElementById('columns-editor');
     editor.replaceChildren();
     const schema = readSchema();
-    document.getElementById('columns-section').classList.toggle('show', Boolean(schema));
     if (!schema) return;
 
     for (const [name, spec] of Object.entries(schema.columns)) {
@@ -748,7 +899,7 @@
         field('Type', selectInput(
           [['str', 'Text'], ['int', 'Whole number'], ['float', 'Decimal number'], ['date', 'Date']],
           spec.dtype,
-          value => { setField(name, 'dtype', value); renderColumns(); }), spec.dtype !== 'date'));
+          value => { setField(name, 'dtype', value); renderColumnEditor(); }), spec.dtype !== 'date'));
 
       const numberValue = value => value === '' ? null : Number(value);
       if (spec.dtype === 'int' || spec.dtype === 'float') {
@@ -769,25 +920,55 @@
           field('Must match pattern (regex)', textInput(spec.pattern, 'No pattern', v => setField(name, 'pattern', v)), true));
       }
 
-      editor.append(el('div', { className: 'column-card' },
+      const card = el('div', { className: 'column-card' },
         el('div', { className: 'column-head' },
           el('span', { className: 'column-name', textContent: name }),
           el('label', { className: 'column-required' }, required, 'Required')),
-        fields));
+        fields);
+      card.dataset.column = name;
+      editor.append(card);
     }
   }
 
   document.getElementById('schema-input').addEventListener('change', () => {
     schemaIsManual = true;
-    renderColumns();
+    renderColumnEditor();
+    render();
   });
 
-  async function startClean() {
+  // A schema file means the person knows their rules: it replaces the draft, and nothing is asked.
+  document.getElementById('schema-file').addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const nameEl = document.getElementById('schema-file-name');
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        writeSchema(JSON.parse(ev.target.result));
+        schemaIsManual = true;
+        state.questions = [];
+        state.decisions = [];
+        for (const s of state.rules.list) state.rules.chosen[s.id] = false;
+        applyRuleChoices();
+        state.rulesConfirmed = true;
+        nameEl.textContent = `Loaded ${f.name}. It replaces the checks I drafted, and I've left out the rules I noticed.`;
+        nameEl.className = '';
+        refreshEditor();
+        render();
+      } catch (err) {
+        nameEl.textContent = `Could not read ${f.name}: ${err.message}`;
+        nameEl.className = 'error';
+      }
+    };
+    reader.readAsText(f);
+  });
 
+  // ── Run ──
+  async function startClean() {
     const waiting = unansweredQuestions();
     if (waiting.length) {
-      alert('Please answer this question first:\n' + waiting[0].question);
-      document.getElementById('questions-section').scrollIntoView({ behavior: 'smooth' });
+      state.confirmed.delete(waiting[0].id);
+      render();
       return;
     }
 
@@ -843,6 +1024,7 @@
       stopWaiting();
     }
   }
+  document.getElementById('run-btn').addEventListener('click', startClean);
 
   // Your own API key: kept in this browser only when the box is ticked, and only once a run accepts it.
   const KEY_STORE = 'sheettriage.api_key';
@@ -863,48 +1045,33 @@
   document.getElementById('remember-key').addEventListener('change', (e) => {
     if (!e.target.checked) { try { localStorage.removeItem(KEY_STORE); } catch (err) { /* storage blocked */ } }
   });
-  // Schema file upload — reads a .json file straight into the schema textarea
-  document.getElementById('schema-file').addEventListener('change', (e) => {
-    const f = e.target.files[0];
-    if (!f) return;
-    const nameEl = document.getElementById('schema-file-name');
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      try {
-        const parsed = JSON.parse(ev.target.result);
-        const ta = document.getElementById('schema-input');
-        ta.value = JSON.stringify(parsed, null, 2);
-        ta.style.borderColor = '#a1a1aa';
-        setTimeout(() => { ta.style.borderColor = ''; }, 1000);
-        schemaIsManual = true;
-        currentQuestions = [];
-        renderQuestions();
-        renderDecisions([]);
-        renderColumns();
-        nameEl.textContent = `Loaded: ${f.name}`;
-        nameEl.style.color = 'var(--text-muted)';
-      } catch (err) {
-        nameEl.textContent = `Could not parse ${f.name}: ${err.message}`;
-        nameEl.style.color = '#dc2626';
-      }
-    };
-    reader.readAsText(f);
-  });
 
+  // ── Start ──
   async function loadUpload() {
+    let upload;
     try {
       const res = await fetch('/uploads/' + encodeURIComponent(uploadId || 'missing'));
       if (!res.ok) { const err = await res.json(); throw new Error(err.detail || 'Upload not found'); }
-      const upload = await res.json();
-      document.getElementById('file-name').textContent =
-        `${upload.filename}: ${upload.rows.toLocaleString()} rows, ${upload.columns.length} columns`;
-      generateSchema(true);
+      upload = await res.json();
     } catch (e) {
       document.getElementById('file-badge').style.display = 'none';
-      document.getElementById('schema-card').style.display = 'none';
+      document.getElementById('flow').style.display = 'none';
       document.getElementById('expired-message').textContent = e.message;
-      document.getElementById('expired-card').style.display = 'flex';
+      document.getElementById('expired-card').style.display = 'block';
+      return;
     }
+    state.upload = upload;
+    document.getElementById('file-name').textContent =
+      `${upload.filename}: ${upload.rows.toLocaleString()} rows, ${upload.columns.length} columns`;
+    render();
+    try {
+      useDraft(await fetchDraft());
+      state.scanned = true;
+    } catch (e) {
+      state.scanError = e.message;
+    }
+    render();
+    if (state.scanned) findRules();
   }
 
   loadUpload();

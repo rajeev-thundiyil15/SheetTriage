@@ -27,7 +27,7 @@ test('the key is remembered in this browser only when the box is ticked', async 
   await resultsPage.expectFinished();
 
   await uploadPage.upload('orders.csv');
-  await schemaPage.expectLoaded();
+  await schemaPage.acceptSuggestions();
 
   await expect(schemaPage.ownKey).toHaveAttribute('open', '');
   await expect(schemaPage.apiKey).toHaveValue(KEY);
