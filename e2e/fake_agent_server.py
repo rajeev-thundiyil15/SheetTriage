@@ -92,12 +92,22 @@ def fake_rank(cells, on_log=None, api_key=None):
 suggestions.rank_with_ai = fake_rank
 
 
-def fake_propose_rules(df, schema, api_key=None):
-    """What Claude might propose for a bookings file, without a call. The real code still tests each
-    one: the third is broken by most rows and the fourth by none, so neither should be offered."""
+def fake_find_rules(df, schema, on_step=None, api_key=None):
+    """The rule agent's loop for a bookings file, scripted instead of Claude's choices. The tests it
+    reports are the real code's, and the real code still decides what's offered: the third rule is
+    broken by most rows and the fourth by none, so neither should reach the page."""
+    say = on_step or (lambda text: None)
     if "check_out" not in df.columns:
+        say("Scripted: no rules to try for this file.")
         return []
-    return [
+    say("Scripted: trying the rules a bookings file usually follows.")
+    for proposal in BOOKING_RULES:
+        say(row_rules._test_for_claude(df, schema, proposal)[1])
+    say("Scripted: keeping the two that held up.")
+    return BOOKING_RULES
+
+
+BOOKING_RULES = [
         {"kind": "compare", "column": "check_out", "op": ">", "other": "check_in",
          "description": "Check-out is after check-in", "why": "A stay can't end before it starts."},
         {"kind": "range", "column": "nights", "min": 1, "max": 30,
@@ -106,10 +116,10 @@ def fake_propose_rules(df, schema, api_key=None):
          "description": "Check-in is after check-out", "why": "Scripted: a wrong guess."},
         {"kind": "range", "column": "booking_id", "min": 0, "max": 1000,
          "description": "Booking IDs under 1,000", "why": "Scripted: nothing breaks it."},
-    ]
+]
 
 
-row_rules.propose_rules = fake_propose_rules
+row_rules.find_rules = fake_find_rules
 
 
 def fake_apply_rules(draft, rules, sample_rows):

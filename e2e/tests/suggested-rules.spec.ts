@@ -9,6 +9,14 @@ test('the agent suggests rules nobody wrote, and the ticked ones are flagged', a
     await schemaPage.expectLoaded();
   });
 
+  await test.step('the agent shows what it tried, with the real test results', async () => {
+    await expect(schemaPage.suggestedRules).toHaveCount(2);
+    const log = schemaPage.page.locator('.agent-log-box');
+    await log.locator('summary').click();
+    await expect(log).toContainText('Tested “Check-in is after check-out”: 9 rows of 10 break it');
+    await expect(log).toContainText("probably wrong about this data");
+  });
+
   await test.step('only the rules that most rows follow but some break are offered', async () => {
     await expect(schemaPage.suggestedRules).toHaveCount(2);
     const dates = schemaPage.suggestedRule('Check-out is after check-in');

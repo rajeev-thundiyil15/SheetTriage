@@ -7,6 +7,7 @@ Run with:
 import asyncio
 import io
 import json
+import queue
 import os
 import threading
 import time
@@ -85,9 +86,10 @@ BUSY_MESSAGE = "SheetTriage is busy with other people's files right now. Please 
 
 NOT_FOUND_UPLOAD = "That upload has expired. Please upload your CSV again."
 
-# Claude's proposed row rules for each upload, so opening the schema page again doesn't ask again.
-# Testing them is code and cheap, so it's redone each time against the schema as it stands then.
-_rule_proposals: OrderedDict[str, list[dict]] = OrderedDict()
+# What the rule agent found for each upload, {"rules": [...], "steps": [...]}, so opening the schema
+# page again replays its steps instead of running it again. Testing the rules is code and cheap, so
+# that's redone each time against the schema as it stands then.
+_rule_proposals: OrderedDict[str, dict] = OrderedDict()
 _rule_proposals_lock = threading.Lock()
 MAX_CACHED_PROPOSALS = 200
 NOT_FOUND_JOB = "Job not found"
@@ -556,10 +558,12 @@ async def suggest_rules_endpoint(
     upload_id: str = Form(...),
     schema_json: str = Form(...),
 ):
-    """Rules the file probably follows that its column rules don't cover, each tested on every row.
+    """Rules the file probably follows that its column rules don't cover, found by the rule agent.
 
-    Claude proposes them once per upload, on the server's key: it's one small request, like drafting
-    a schema from the person's rules. Failing here never blocks a run; the page just shows none."""
+    Streams one event per step the agent takes ({"type": "step", "text": ...}), then the suggestions
+    ({"type": "done", "suggestions": [...]}), so the page shows the agent working. It runs once per
+    upload, on the server's key, with a hard limit on rounds; opening the page again replays its
+    steps and tests its rules again against the schema as it is then. Failing never blocks a run."""
     upload = _get_upload(request, upload_id)
     try:
         schema = DataSchema.model_validate(json.loads(schema_json))
@@ -567,18 +571,48 @@ async def suggest_rules_endpoint(
         raise HTTPException(400, f"Invalid schema JSON: {e}")
     df = _read_csv(store.upload_contents(upload["id"]), dtype=str)
 
-    with _rule_proposals_lock:
-        proposals = _rule_proposals.get(upload["id"])
-    if proposals is None:
-        try:
-            proposals = await asyncio.to_thread(row_rules.propose_rules, df, schema)
-        except Exception:
-            return {"suggestions": [], "error": "We couldn't look for other problems this time."}
+    def event(data: dict) -> str:
+        return f"data: {json.dumps(data, default=str)}\n\n"
+
+    def finish(rules: list[dict]) -> str:
+        return event({"type": "done", "suggestions": row_rules.test_proposals(df, schema, rules)})
+
+    def events():
         with _rule_proposals_lock:
-            _rule_proposals[upload["id"]] = proposals
+            cached = _rule_proposals.get(upload["id"])
+        if cached is not None:
+            for text in cached["steps"]:
+                yield event({"type": "step", "text": text})
+            yield finish(cached["rules"])
+            return
+
+        steps: queue.Queue = queue.Queue()
+        outcome: dict = {}
+
+        def work():
+            try:
+                outcome["rules"] = row_rules.find_rules(df, schema, on_step=steps.put)
+            except Exception:
+                outcome["error"] = True
+            finally:
+                steps.put(None)
+
+        threading.Thread(target=work, daemon=True).start()
+        said = []
+        while (text := steps.get()) is not None:
+            said.append(text)
+            yield event({"type": "step", "text": text})
+        if "error" in outcome:
+            yield event({"type": "done", "suggestions": [], "error": "We couldn't look for other problems this time."})
+            return
+        with _rule_proposals_lock:
+            _rule_proposals[upload["id"]] = {"rules": outcome["rules"], "steps": said}
             while len(_rule_proposals) > MAX_CACHED_PROPOSALS:
                 _rule_proposals.popitem(last=False)
-    return {"suggestions": row_rules.test_proposals(df, schema, proposals)}
+        yield finish(outcome["rules"])
+
+    # text/event-stream, so the compression middleware sends each step as it comes instead of holding it.
+    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
 # ── Runs ──

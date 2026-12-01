@@ -142,6 +142,15 @@
     .question-option input { margin-top: 3px; flex-shrink: 0; }
     .suggested { font-size: 11px; color: var(--green); font-weight: 600; margin-left: 4px; white-space: nowrap; }
 
+    .agent-log {
+      list-style: none; display: flex; flex-direction: column; gap: 4px;
+      border-left: 2px solid var(--border); padding-left: 12px;
+      font-size: 12px; line-height: 1.5; color: var(--text-muted);
+    }
+    .agent-log li { overflow-wrap: anywhere; }
+    .agent-log-box summary { font-size: 12px; color: var(--text-muted); cursor: pointer; margin-bottom: 6px; }
+    .agent-log-box[open] summary { margin-bottom: 8px; }
+
     .rule-suggestion { border-top: 1px solid var(--border); padding-top: 8px; }
     .rule-suggestion:first-of-type { border-top: 0; padding-top: 0; }
     .rule-label { font-weight: 500; }
@@ -394,7 +403,7 @@
     answers: {},            // question id → chosen option
     confirmed: new Set(),   // questions the person has moved past
     decisions: [],
-    rules: { status: 'idle', list: [], chosen: {} },
+    rules: { status: 'idle', list: [], chosen: {}, steps: [] },
     rulesConfirmed: false,
     notes: [],              // [{ text, reply: [lines], error }]
     notesBusy: false,
@@ -620,17 +629,20 @@
         turn.append(fresh(summary("I couldn't look for other problems this time."), 'r-failed'));
       } else {
         turn.append(fresh(summary("I looked for problems your rules don't cover, and found nothing worth flagging."), 'r-none'));
+        turn.append(logBox('What I tried'));
       }
       return turn;
     }
 
     if (status !== 'ready') {
-      turn.append(agent(working("Looking for problems your rules don't cover...")));
-      turn.append(skipAhead());
+      turn.append(fresh(agent("Now I'm looking for problems your rules don't cover. I'll guess at rules your file " +
+        'should follow, test each one on every row, and drop or fix the ones the data shows are wrong.'), 'r-looking'));
+      turn.append(stepLog(state.rules.steps), el('div', { className: 'indent' }, working('Working...')), skipAhead());
       return turn;
     }
-    turn.append(fresh(agent(`I noticed ${plural(list.length, 'rule', 'rules')} your file mostly follows, ` +
-      `and tested each on every row. Some rows break ${list.length === 1 ? 'it' : 'them'}. Should I flag those rows?`), 'r-intro'));
+    turn.append(fresh(agent(`I found ${plural(list.length, 'rule', 'rules')} your file mostly follows. ` +
+      `Some rows break ${list.length === 1 ? 'it' : 'them'}. Should I flag those rows?`), 'r-intro'));
+    turn.append(logBox(`How I found ${list.length === 1 ? 'it' : 'these'}`));
     const card = el('div', { className: 'ask indent', id: 'rules-list' });
     for (const s of list) {
       const input = el('input', { type: 'checkbox', checked: Boolean(chosen[s.id]) });
@@ -650,6 +662,23 @@
     card.append(el('div', { className: 'actions' }, accept));
     turn.append(fresh(card, 'r-card'), skipAhead());
     return turn;
+  }
+
+  // What the rule agent did, one line per step: what it tried, what the test showed, what it changed.
+  function stepLog(steps, indent = true) {
+    return el('ol', { className: 'agent-log' + (indent ? ' indent' : ''), id: indent ? 'agent-log' : '' },
+      ...steps.map((text, i) => fresh(el('li', { textContent: text }), (indent ? 'step:' : 'step-done:') + i)));
+  }
+
+  // The finished log, folded away; it stays open or closed across redraws.
+  function logBox(label) {
+    const steps = state.rules.steps;
+    if (!steps.length) return document.createDocumentFragment();
+    const box = el('details', { className: 'agent-log-box indent', open: Boolean(state.rules.logOpen) },
+      el('summary', { textContent: `${label} (${plural(steps.length, 'step', 'steps')})` }),
+      stepLog(steps, false));
+    box.addEventListener('toggle', () => { state.rules.logOpen = box.open; });
+    return box;
   }
 
   // The ticked suggestions go into the schema: row rules into row_rules, limits onto their column.
@@ -673,18 +702,41 @@
     refreshEditor();
   }
 
+  // The rule agent's steps arrive one at a time as it works, then the rules that held up.
   async function findRules() {
     state.rules.status = 'loading';
+    state.rules.steps = [];
     render();
     try {
       const form = new FormData();
       form.append('upload_id', uploadId);
       form.append('schema_json', document.getElementById('schema-input').value);
       const res = await fetch('/suggest-rules', { method: 'POST', body: form });
-      if (!res.ok) throw new Error();
-      const reply = await res.json();
-      state.rules.list = reply.suggestions || [];
-      state.rules.status = reply.error ? 'failed' : 'ready';
+      if (!res.ok || !res.body) throw new Error();
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '', finished = false;
+      while (!finished) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let cut;
+        while ((cut = buffer.indexOf('\n\n')) >= 0) {
+          const line = buffer.slice(0, cut).replace(/^data: /, '');
+          buffer = buffer.slice(cut + 2);
+          if (!line.trim()) continue;
+          const message = JSON.parse(line);
+          if (message.type === 'step') {
+            state.rules.steps.push(message.text);
+            render();
+          } else if (message.type === 'done') {
+            state.rules.list = message.suggestions || [];
+            state.rules.status = message.error ? 'failed' : 'ready';
+            finished = true;
+          }
+        }
+      }
+      if (!finished) throw new Error();
     } catch (e) {
       state.rules.status = 'failed';
     }

@@ -186,28 +186,129 @@ def test_too_few_readable_rows_and_the_test_means_nothing():
     assert row_rules.test_proposals(bookings().head(4), SCHEMA, [AFTER]) == []
 
 
-# ── Asking Claude ──
+# ── The rule agent: propose, test, revise, submit ──
 
-def test_claude_is_asked_once_with_a_summary_and_sample_not_the_whole_file(monkeypatch):
-    sent = {}
+def text(words):
+    return SimpleNamespace(type="text", text=words)
+
+
+def tool(name, inputs, call_id):
+    return SimpleNamespace(type="tool_use", name=name, input=inputs, id=call_id)
+
+
+def scripted_claude(monkeypatch, replies):
+    """Stands in for Claude: each request gets the next scripted reply. Returns the requests made."""
+    requests = []
 
     def client(api_key=None, max_retries=None):
         def create(**request):
-            sent.update(request, api_key=api_key)
-            return SimpleNamespace(content=[
-                SimpleNamespace(type="thinking"),
-                SimpleNamespace(type="tool_use", name="propose_rules", input={"rules": [AFTER]}),
-            ])
+            requests.append({**request, "messages": list(request["messages"]), "api_key": api_key})
+            return SimpleNamespace(content=replies[len(requests) - 1])
         return SimpleNamespace(messages=SimpleNamespace(create=create))
 
     monkeypatch.setattr(agent, "claude_client", client)
+    return requests
+
+
+def results_sent(request) -> dict:
+    """The tool results in the last message of a request, by call id."""
+    return {r["tool_use_id"]: json.loads(r["content"]) for r in request["messages"][-1]["content"]}
+
+
+BACKWARDS = {**AFTER, "column": "check_in", "other": "check_out", "description": "Check-in is after check-out"}
+SAME_DAY_OK = {**AFTER, "op": ">=", "description": "Check-out is on or after check-in",
+               "why": "Same-day check-outs look normal here, so it allows those."}
+
+
+def test_the_agent_tests_its_guesses_reads_the_results_and_revises_before_submitting(monkeypatch):
+    requests = scripted_claude(monkeypatch, [
+        [SimpleNamespace(type="thinking"), text("Testing the date order and the total."),
+         tool("test_rule", AFTER, "t1"), tool("test_rule", BACKWARDS, "t2"), tool("test_rule", TOTAL, "t3")],
+        [text("One stay checks out the day it checks in; looking at it."), tool("look_at_rows", {"rows": [20]}, "l1"),
+         tool("test_rule", SAME_DAY_OK, "t4")],
+        [tool("submit_rules", {"rules": [SAME_DAY_OK, TOTAL]}, "s1")],
+    ])
+    steps = []
+    rules = row_rules.find_rules(bookings(), SCHEMA, on_step=steps.append)
+
+    assert rules == [SAME_DAY_OK, TOTAL]
+    assert len(requests) == 3
+
+    # Claude reads the code's verdicts, including that its backwards guess is wrong about this data.
+    first = results_sent(requests[1])
+    assert first["t1"]["rows_breaking_it"] == 2 and first["t1"]["verdict"] == "offered"
+    assert first["t1"]["pattern"] == "1 of them have the same value in both columns"
+    assert "probably wrong about this data" in first["t2"]["verdict"]
+    assert first["t3"]["examples"] == ["Row 18: total is 250, but nights × rate is 300"]
+    second = results_sent(requests[2])
+    assert second["l1"] == [{"row": 20, **{c: str(v) for c, v in bookings().iloc[19].items()}}]
+    assert second["t4"]["rows_breaking_it"] == 1
+
+    # The person sees each step as it happens, in plain words.
+    assert steps == [
+        "Testing the date order and the total.",
+        "Tested “Check-out is after check-in”: 2 rows of 20 break it; 1 of them have the same value in both columns.",
+        "Tested “Check-in is after check-out”: 19 rows of 20 break it; 1 of them have the same value in both columns. "
+        "More than 20% of rows break it, so it's probably wrong about this data.",
+        "Tested “Total is nights × rate”: 1 row of 20 break it.",
+        "One stay checks out the day it checks in; looking at it.",
+        "Looked closely at row 20.",
+        "Tested “Check-out is on or after check-in”: 1 row of 20 break it.",
+        "Done: 2 rules held up.",
+    ]
+    # And what reaches the page is still decided by the code.
+    offered = row_rules.test_proposals(bookings(), SCHEMA, rules)
+    assert [s["why"] for s in offered] == ["Same-day check-outs look normal here, so it allows those.", "That's how it's charged."]
+
+
+def test_claude_gets_a_summary_and_a_sample_never_the_whole_file(monkeypatch):
+    requests = scripted_claude(monkeypatch, [[tool("submit_rules", {"rules": []}, "s1")]])
     df = pd.concat([bookings()] * 50, ignore_index=True)
-    assert row_rules.propose_rules(df, SCHEMA) == [AFTER]
-    prompt = sent["messages"][0]["content"]
-    assert "1,000 rows" in prompt
-    assert prompt.count("ann@x.com") < 40
-    assert sent["tool_choice"] == {"type": "tool", "name": "propose_rules"}
-    assert sent["api_key"] is None
+    assert row_rules.find_rules(df, SCHEMA) == []
+    brief = requests[0]["messages"][0]["content"]
+    assert "1,000 rows" in brief
+    assert brief.count("ann@x.com") < 40
+    assert requests[0]["api_key"] is None
+    assert [t["name"] for t in requests[0]["tools"]] == ["test_rule", "look_at_rows", "submit_rules"]
+
+
+def test_the_last_round_has_to_submit(monkeypatch):
+    keep_testing = [[tool("test_rule", AFTER, f"t{i}")] for i in range(row_rules.MAX_ROUNDS - 1)]
+    requests = scripted_claude(monkeypatch, keep_testing + [[tool("submit_rules", {"rules": [AFTER]}, "s1")]])
+    assert row_rules.find_rules(bookings(), SCHEMA) == [AFTER]
+    assert len(requests) == row_rules.MAX_ROUNDS
+    assert requests[-1]["tool_choice"] == {"type": "tool", "name": "submit_rules"}
+    assert all(r["tool_choice"] == {"type": "auto"} for r in requests[:-1])
+
+
+def test_tests_are_capped(monkeypatch):
+    monkeypatch.setattr(row_rules, "MAX_TESTS", 3)
+    requests = scripted_claude(monkeypatch, [
+        [tool("test_rule", AFTER, f"t{i}") for i in range(5)],
+        [tool("submit_rules", {"rules": []}, "s1")],
+    ])
+    row_rules.find_rules(bookings(), SCHEMA)
+    sent = results_sent(requests[1])
+    assert [("problem" in sent[f"t{i}"]) for i in range(5)] == [False, False, False, True, True]
+
+
+def test_a_rule_that_cant_be_tested_says_why_so_claude_can_fix_it(monkeypatch):
+    requests = scripted_claude(monkeypatch, [
+        [tool("test_rule", {**AFTER, "other": "checkin"}, "t1"), tool("test_rule", {**AFTER, "other": "nights"}, "t2")],
+        [tool("submit_rules", {"rules": []}, "s1")],
+    ])
+    steps = []
+    row_rules.find_rules(bookings(), SCHEMA, on_step=steps.append)
+    sent = results_sent(requests[1])
+    assert sent["t1"] == {"problem": "no column named 'checkin'"}
+    assert "two date columns or two number columns" in sent["t2"]["problem"]
+    assert steps[0] == "Couldn't test “Check-out is after check-in”: no column named 'checkin'."
+
+
+def test_rows_outside_the_file_arent_shown():
+    shown, line = row_rules._look_at_rows(bookings(), [0, 21, "3", 2])
+    assert [r["row"] for r in shown] == [2]
+    assert line == "Looked closely at row 2."
 
 
 # ── The agent flags what breaks the rules ──
@@ -310,34 +411,61 @@ def upload(client) -> str:
     return client.post("/upload", files={"csv_file": ("b.csv", raw, "text/csv")}).json()["upload_id"]
 
 
-def test_suggestions_are_tested_on_the_file_and_claude_is_asked_once_per_upload(client, monkeypatch):
+def stream(client, data) -> list[dict]:
+    """The events the page reads from /suggest-rules, in order."""
+    reply = client.post("/suggest-rules", data=data)
+    assert reply.status_code == 200
+    assert reply.headers["content-type"].startswith("text/event-stream")
+    return [json.loads(chunk.removeprefix("data: ")) for chunk in reply.text.split("\n\n") if chunk.strip()]
+
+
+def scripted_finder(calls):
+    def find(df, schema, on_step=None, api_key=None):
+        calls.append(len(df))
+        on_step("Testing two rules.")
+        on_step("Tested them.")
+        return [AFTER, NIGHTS]
+    return find
+
+
+def test_the_page_gets_each_step_as_it_happens_then_the_rules_that_held_up(client, monkeypatch):
     calls = []
-    monkeypatch.setattr(row_rules, "propose_rules", lambda df, schema, api_key=None: calls.append(len(df)) or [AFTER, NIGHTS])
-    upload_id = upload(client)
-    data = {"upload_id": upload_id, "schema_json": SCHEMA.model_dump_json()}
+    monkeypatch.setattr(row_rules, "find_rules", scripted_finder(calls))
+    events = stream(client, {"upload_id": upload(client), "schema_json": SCHEMA.model_dump_json()})
+    assert events[:2] == [{"type": "step", "text": "Testing two rules."}, {"type": "step", "text": "Tested them."}]
+    assert events[2]["type"] == "done"
+    assert [s["description"] for s in events[2]["suggestions"]] == ["Check-out is after check-in", "Nights between 1 and 60"]
+    assert len(events) == 3
 
-    first = client.post("/suggest-rules", data=data).json()["suggestions"]
-    assert [s["description"] for s in first] == ["Check-out is after check-in", "Nights between 1 and 60"]
 
-    # Opening the page again tests again, against the schema as it is now, without asking Claude.
+def test_the_agent_runs_once_per_upload_and_opening_the_page_again_replays_it(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(row_rules, "find_rules", scripted_finder(calls))
+    data = {"upload_id": upload(client), "schema_json": SCHEMA.model_dump_json()}
+    stream(client, data)
+
+    # Again, against the schema as it is now: the rules are tested again, the agent isn't asked again.
     schema = SCHEMA.model_copy(deep=True)
     schema.columns["nights"].max_value = 500
-    again = client.post("/suggest-rules", data={**data, "schema_json": schema.model_dump_json()}).json()
-    assert [s["description"] for s in again["suggestions"]] == ["Check-out is after check-in"]
+    again = stream(client, {**data, "schema_json": schema.model_dump_json()})
+    assert [e["text"] for e in again if e["type"] == "step"] == ["Testing two rules.", "Tested them."]
+    assert [s["description"] for s in again[-1]["suggestions"]] == ["Check-out is after check-in"]
     assert calls == [20]
 
 
-def test_if_claude_fails_the_page_just_gets_no_suggestions(client, monkeypatch):
-    def fail(df, schema, api_key=None):
+def test_if_the_agent_fails_the_page_just_gets_no_suggestions(client, monkeypatch):
+    def fail(df, schema, on_step=None, api_key=None):
+        on_step("Testing a rule.")
         raise RuntimeError("overloaded")
-    monkeypatch.setattr(row_rules, "propose_rules", fail)
-    reply = client.post("/suggest-rules", data={"upload_id": upload(client), "schema_json": SCHEMA.model_dump_json()})
-    assert reply.status_code == 200
-    assert reply.json()["suggestions"] == []
+    monkeypatch.setattr(row_rules, "find_rules", fail)
+    events = stream(client, {"upload_id": upload(client), "schema_json": SCHEMA.model_dump_json()})
+    assert events[-1]["suggestions"] == [] and "couldn't" in events[-1]["error"]
+    # A failed attempt isn't kept, so opening the page again tries again.
+    assert web._rule_proposals == {}
 
 
 def test_someone_elses_upload_gets_not_found(client, monkeypatch):
-    monkeypatch.setattr(row_rules, "propose_rules", lambda df, schema, api_key=None: [AFTER])
+    monkeypatch.setattr(row_rules, "find_rules", scripted_finder([]))
     upload_id = upload(client)
     other = TestClient(web.app)
     reply = other.post("/suggest-rules", data={"upload_id": upload_id, "schema_json": SCHEMA.model_dump_json()})
