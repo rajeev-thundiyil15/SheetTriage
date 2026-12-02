@@ -139,7 +139,9 @@ Record `input_tokens` and `output_tokens` from each Claude response on the job. 
 - **Stripe's customer portal** so people can cancel and update their card themselves.
 - **Test mode first:** all of Part 2 is built and tested against Stripe's test keys, with Playwright covering the checkout redirect.
 
-**Status, Nov 23:** built on the `billing` branch (`billing.py`, the `/pricing` page, Upgrade and Manage billing in the account menu). The account keeps `stripe_customer_id`, `subscription_id`, `plan_status`, `paid_until` and `cancel_at_period_end`, and a `stripe_events` table records each webhook message handled. Each message prompts a fresh read of the subscription from Stripe. `active`, `trialing` and `past_due` count as paid; a plan whose last message was lost still lapses 3 days after `paid_until`. Deleting an account cancels its subscription first. A test payment went through end to end on the local site, using the Stripe CLI's webhook forwarding. The Stripe settings are on Railway, and Stripe's messages reach the live site. Still to do: finish the live-site test payment and cancel, replace the test keys, then switch to live mode (activate the account, a live product, webhook and keys, and a sales tax check).
+**Status, Nov 23:** built on the `billing` branch (`billing.py`, the `/pricing` page, Upgrade and Manage billing in the account menu). The account keeps `stripe_customer_id`, `subscription_id`, `plan_status`, `paid_until` and `cancel_at_period_end`, and a `stripe_events` table records each webhook message handled. Each message prompts a fresh read of the subscription from Stripe. `active`, `trialing` and `past_due` count as paid; a plan whose last message was lost still lapses 3 days after `paid_until`. Deleting an account cancels its subscription first. A test payment went through end to end on the local site, using the Stripe CLI's webhook forwarding. The Stripe settings are on Railway, and Stripe's messages reach the live site.
+
+**Status, Dec 1:** a test payment on the live site went through end to end. The test keys stay as they are (decided Dec 1): they only work in test mode, and live mode brings new keys anyway. Leaving test mode has no monthly fee. Each payment costs about 2.9% plus 30 cents, plus 0.7% for Stripe Billing, so about $2.59 of each $3 is left. Next, planned for Dec 2: switch to live mode (activate the account, then a live product and price, webhook and keys on Railway, and a sales tax check).
 
 ## Running costs
 
@@ -150,7 +152,7 @@ Record `input_tokens` and `output_tokens` from each Claude response on the job. 
 | SQLite | Free, part of Python |
 | Google sign-in | Free |
 | Stripe | A fee per payment only |
-| Claude Haiku 5.5 | About half a cent for a small file and 2 cents for 30,000 rows and 18 columns (measured Nov 23) |
+| Claude Haiku 5.5 | About half a cent for a small file and 2 cents for 30,000 rows and 18 columns (measured Nov 23). Looking for rules across columns adds about a third of a cent (measured Dec 1), so about 2½ cents for a large file |
 
 ## Decisions
 
@@ -158,6 +160,7 @@ Record `input_tokens` and `output_tokens` from each Claude response on the job. 
 2. ~~**Sign-in provider.**~~ Google, decided Nov 10.
 3. **Free tier numbers:** 3 runs a day for now. The largest free file is still 30,000 rows.
 4. **Paid price: $3 a month** (decided Nov 23, first set at $5). Stripe leaves about $2.61 of each $3. Free stays at 3 runs a day; the paid plan is for anyone who wants more than that. Per-file pricing was dropped: with 3 free files a day almost nobody would pay for a single file, and Stripe's fee of about 30 cents plus 2.9% eats a small charge. The monthly run cap (`PAID_RUNS_PER_MONTH`, 100 now) has to keep the AI cost under that. On Haiku 5.5 (the default since Nov 23) a 30,000-row run costs about 2 cents, so 100 large runs cost about $2: the cap keeps even the heaviest user under the $2.61 left after fees.
+   - **Dec 1:** with the rule search, a large file is about 2½ cents, so 100 large runs cost about $2.50. That is close to the $2.59 left once Stripe Billing's 0.7% is counted. A fully agentic run (one agent that explores, fixes and asks questions in one loop) is estimated at 3–7 cents for a large file, which the $3 plan can't cover at 100 large runs. Before that ships, decide on one of these: count large files as more than one run, cap the agentic mode separately, or charge about $5. Measure the real cost first.
 5. **Runs at once:** start at 2, and change it once a 30,000-row run's memory use on Railway is measured.
 6. **Bring your own key, alongside the free runs** (Nov 23). Most of the people this is for won't have an Anthropic API key, so the 3 free runs stay as the easy path. Anyone who has a key can add it for unlimited runs, which cost the server nothing. Billing waits until feedback shows people would pay; the ReviewLab question asks whether they'd rather pay a small monthly fee or use their own key.
    - The key goes with the run request over HTTPS, is checked with one 1-token request, and lives only in the run's memory. It's never stored on the server, and is kept out of error messages.

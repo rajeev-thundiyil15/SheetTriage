@@ -15,7 +15,7 @@ Built with Python, FastAPI, pandas and Claude Haiku 5.5 (tool use), with pytest 
 ## How it works
 
 1. **Upload a CSV.** Excel exports work too: Windows encodings and semicolon-separated files are read correctly.
-2. **Confirm the schema.** SheetTriage scans the file and drafts the rules (types, allowed values, date order, required columns). It only asks about things a wrong guess would get wrong, and pre-selects its suggestion. You can add rules in plain English.
+2. **Confirm the schema.** SheetTriage scans the file and walks you through it one step at a time. It shows what it read in each column, then asks only about things a wrong guess would get wrong, with its suggestion pre-selected. Next, an agent looks for rules across columns that nobody wrote, such as a total that should equal parts plus labour, or a next service due after the service date. You watch it test each guess on every row and drop the wrong ones, and you tick the rules you want. You can also add rules in plain English. The full column-by-column editor is still there under "What I'll check".
 3. **Run the agent.** Claude works through the file with a set of pandas tools, column by column, while you watch the progress live.
 4. **Review the results** on the page: flagged cells highlighted, corrections marked, an error report you can filter, and both files to download.
 5. **Approve suggested fixes.** For flagged cells where a fix can be backed up, Claude recommends one with a reason, and duplicate rows are offered for removal. Nothing changes until you choose, and the downloads include your choices.
@@ -55,13 +55,25 @@ A clean run on 30,000 rows took 10 agent steps, the same as on 5,000. Keeping re
 
 ### 4. The schema is drafted without an API call
 
-The schema page is plain Python (`schema_profile.py`). It turns a guess into a question only when a wrong guess would change data, and settles the rest itself with a stated reason. For example, when one date order clearly wins it shows the counts ("16,908 dates only work month first, 101 only work day first") and pre-selects it. Claude is only called if you write rules in plain English.
+The schema page is plain Python (`schema_profile.py`). It turns a guess into a question only when a wrong guess would change data, and settles the rest itself with a stated reason. For example, when one date order clearly wins it shows the counts ("16,908 dates only work month first, 101 only work day first") and pre-selects it. Claude is only called if you write rules in plain English, and for the search for rules across columns (below).
 
-### 5. Haiku, because the work is in the tools
+### 5. Rules across columns: an agent that tests its own guesses
+
+Column checks can't catch a check-out before its check-in, a total that doesn't add up, or one email with two customer names. A small agent looks for rules like these (`row_rules.py`). Claude gets a summary of each column and 25 sample rows, never the whole file, and three tools:
+
+- `test_rule` runs a guess on every row. It replies with how many rows break it, how many of those the column checks already catch, examples, and anything the breaking rows have in common.
+- `look_at_rows` shows whole rows.
+- `submit_rules` hands back the rules that held up.
+
+Claude decides what to try, reads the results, revises or drops its wrong guesses, and decides when it's done. Each step appears on the page as it happens. It has at most 6 requests and 24 tests, and code has the last word: a rule is only offered if some rows break it, no more than 20% do, and it adds rows the column checks miss. In the cleaning run, a rule never flags a second cell on a row a column check has already explained.
+
+The first version offered rules that looked useful on the test files, but every row they flagged already failed a column check, so they were only duplicates. With that counted, it now offers nothing on those files. On a copy of the 30,000-row vehicle file with 70 planted cross-column mistakes, it found the 40 totals that didn't add up and the 20 next-service dates before the service date, with no good rows flagged. It didn't think to test one make per plate, so it missed the other 10. Each search costs about a third of a cent.
+
+### 6. Haiku, because the work is in the tools
 
 Validation and fixing are deterministic pandas code. The model only decides which tool to call next, and Haiku does that reliably at a fraction of the price of larger models. The app moved from Haiku 4.5 to Haiku 5.5 after both flagged exactly the right rows on the test files (below), with 5.5 costing about a tenth as much. `CLAUDE_MODEL` switches models without a code change.
 
-### 6. The AI recommends; you approve
+### 7. The AI recommends; you approve
 
 Fixing everything automatically would mean guessing, and flagging everything leaves the person with a list of chores. So for each flagged cell the code works out the fixes it can back up: the closest allowed values, the other reading of a date, the last day of the month for an impossible date, a number without its currency sign. Claude recommends one with a plain reason, or says it isn't sure, and the person decides. Claude can only pick from the options the code found, so a recommendation can't be an invented value.
 
@@ -69,7 +81,7 @@ Fixing everything automatically would mean guessing, and flagging everything lea
 - **Cells with the same value share one question to Claude.** On a 30,000-row test file, 712 fixable cells needed 57 questions, so suggestions cost a fraction of the run.
 - **Decisions are applied on the way out.** The run's own files stay as they were; the review, the cleaned CSV and the error report show the person's choices.
 
-### 7. Private by default, cheap to run
+### 8. Private by default, cheap to run
 
 - **Every run belongs to someone.** Uploads, runs and results are saved in SQLite plus files on a Railway volume, each owned by a signed-in account or by the browser that made it. Every page, review and download checks the owner, and anyone else is told the run doesn't exist.
 - **Signing in is optional.** Without it, results are kept for an hour in that browser. Signing in with Google keeps them for 7 days in My files, on any device. SheetTriage never stores passwords.
@@ -83,11 +95,13 @@ Fixing everything automatically would mean guessing, and flagging everything lea
 
 ## Testing
 
-- **349 unit tests** (pytest) cover the tools, the save check, schema drafting, upload parsing, the review page data and error messages, plus saved runs, who can open them, sign-in (including forged and expired Google tokens), run limits, deleting, two runs at once, and suggested fixes: the options for each kind of problem, recommendations outside the options being ignored, duplicates, decisions and the downloads that follow them. Visitors' own API keys are covered too: the key reaching both the agent and the suggestions, those runs not counting toward the limit, a refused key stopping the run before it starts, and the key never appearing in the database, the run's files or an error message. So is the monthly plan: forged webhook messages refused by the real Stripe signature check, repeated and out-of-order messages, renewals, cancelling, failed cards, an old subscription ending after a new one starts, and deleting an account cancelling its subscription. None call the API or Stripe.
-- **27 browser tests** (Playwright, TypeScript) run the real app with a scripted agent, so they're free and give the same result every time. They use page objects (`e2e/pages/`) for the upload, schema, results and My files pages, and the account menu:
+- **402 unit tests** (pytest) cover the tools, rules across columns (each kind of rule, which guesses are offered, the agent loop with a scripted Claude that has to revise its guesses and submit on its last request, the streamed steps, and the run flagging each break once and checking its own work), the save check, schema drafting, upload parsing, the review page data and error messages, plus saved runs, who can open them, sign-in (including forged and expired Google tokens), run limits, deleting, two runs at once, and suggested fixes: the options for each kind of problem, recommendations outside the options being ignored, duplicates, decisions and the downloads that follow them. Visitors' own API keys are covered too: the key reaching both the agent and the suggestions, those runs not counting toward the limit, a refused key stopping the run before it starts, and the key never appearing in the database, the run's files or an error message. So is the monthly plan: forged webhook messages refused by the real Stripe signature check, repeated and out-of-order messages, renewals, cancelling, failed cards, an old subscription ending after a new one starts, and deleting an account cancelling its subscription. None call the API or Stripe.
+- **32 browser tests** (Playwright, TypeScript) run the real app with a scripted agent, so they're free and give the same result every time. They use page objects (`e2e/pages/`) for the upload, schema, results and My files pages, and the account menu:
   - upload to review;
   - refreshing the results page;
   - the demo button from start to finish;
+  - the guided schema steps: questions one at a time, a plain-English note changing a rule, and taking every suggestion at once;
+  - suggested rules across columns: the agent's steps shown, only the rules that hold up offered, and ticked ones flagged in the run while unticked ones are left out;
   - script code in a CSV shown as text and never run;
   - both downloads holding the right rows;
   - no sideways scrolling at phone width;
@@ -136,6 +150,8 @@ Measured on Nov 23 with real runs in Clean + report mode, from the tokens each r
 
 On the 30,000-row file, Claude's recommendations for the suggested fixes added one request and about half a cent: it recommended a fix for 362 of the 411 cells that had one, and said it wasn't sure for the rest, such as 31/04/2026, which could mean 30 April or 1 May.
 
+Looking for rules across columns adds 3 or 4 requests before the run: about a third of a cent on 30,000 rows (measured Dec 1), so a large file costs about 2½ cents in all.
+
 The system prompt and tool definitions are marked for prompt caching. Haiku 5.5 caches them (most of each run's later input is read from the cache); Haiku 4.5 didn't, because they're under its 4,096-token minimum.
 
 ---
@@ -176,6 +192,7 @@ uv run --no-project --with-requirements requirements.txt python main.py data/tes
 ├── csv_input.py         # Reads each upload once into standard UTF-8 CSV
 ├── schema_profile.py    # Drafts the schema and its questions without an API call
 ├── schema_infer.py      # Applies plain-English rules with one Claude call
+├── row_rules.py         # Rules across columns: checking them, and the agent that finds them
 ├── review.py            # Lines the output up with the original for the review page
 ├── suggestions.py       # Suggested fixes for flagged cells and likely duplicates, and applying decisions
 ├── schema.py            # Pydantic schema models
@@ -209,7 +226,8 @@ Types: `int`, `float`, `str`, `date`. `date_format` is `MDY`, `DMY` or `YMD`, an
 
 - Two runs at a time, with up to four more waiting. Memory use per run on Railway hasn't been measured yet.
 - A run that's going when the server restarts is cut short, and is offered again.
-- No paid plan yet: billing is the next phase.
+- The monthly plan still runs on Stripe's test mode, so no real card is charged yet. Live mode is next.
+- The search for rules across columns only knows four kinds (compare, sum or product, one value per, and a range), and it can miss a rule it doesn't think to try.
 
 ## License
 
