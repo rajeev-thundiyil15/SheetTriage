@@ -399,36 +399,44 @@ def fill_null(column_name: str, fill_value: str) -> str:
 
 def check_row_rules(schema: DataSchema, id_column: str = "") -> str:
     """Flags every row that breaks one of the schema's row rules, on the rule's column. Never fixes:
-    a broken rule doesn't say which value is wrong. A cell the column checks already flagged is left
-    with that flag, so the report never lists one cell twice."""
-    from row_rules import check
-
+    a broken rule doesn't say which value is wrong. A row is left alone when a cell the rule reads is
+    already flagged: that flag already explains the row (a room type of 'single' breaks "one rate per
+    room type" too, but the rate isn't the problem), and the report never lists one cell twice."""
     df: pd.DataFrame = _state["df"]
     flagged = {(e["row_index"], e["column"]) for e in _state["error_log"]}
     results, total = [], 0
     for rule in schema.row_rules:
-        if rule.column not in df.columns or any(c not in df.columns for c in [rule.other, *(rule.parts or [])] if c):
+        if rule.column not in df.columns or any(c not in df.columns for c in _rule_columns(rule)):
             results.append({"rule": rule.description, "error": "a column it uses isn't in the file"})
             continue
-        _, breaks = check(df, rule, schema)
-        marked = 0
-        for row_index, issue in breaks:
-            if (row_index, rule.column) in flagged:
-                continue
+        breaks, unexplained = _rule_breaks(df, rule, schema, flagged)
+        for row_index, issue in unexplained:
             mark_row_error(row_index, rule.column, issue, id_column)
             flagged.add((row_index, rule.column))
-            marked += 1
-        results.append({"rule": rule.description, "rows_breaking_it": len(breaks), "marked": marked})
-        total += marked
+        results.append({"rule": rule.description, "rows_breaking_it": len(breaks), "marked": len(unexplained)})
+        total += len(unexplained)
     _state["rules_checked"] = True
     return json.dumps({"rules": results, "marked": total})
+
+
+def _rule_columns(rule) -> list[str]:
+    """Every column a row rule reads."""
+    return [rule.column, *([rule.other] if rule.other else []), *(rule.parts or [])]
+
+
+def _rule_breaks(df: pd.DataFrame, rule, schema: DataSchema, flagged: set) -> tuple[list, list]:
+    """(every row that breaks the rule, those whose cells in the rule's columns aren't flagged yet)."""
+    from row_rules import check
+
+    _, breaks = check(df, rule, schema)
+    columns = _rule_columns(rule)
+    unexplained = [(row, issue) for row, issue in breaks if not any((row, c) in flagged for c in columns)]
+    return breaks, unexplained
 
 
 def unreported_problems(schema: DataSchema) -> dict[str, int]:
     """Problems still in the data that nothing flagged, by column, after the save: the run checking
     its own work. Empty when every column check and row rule agrees with the report."""
-    from row_rules import check
-
     df: pd.DataFrame = _state["df"]
     missing: Counter = Counter()
     for column in schema.columns:
@@ -436,9 +444,8 @@ def unreported_problems(schema: DataSchema) -> dict[str, int]:
             missing[column] += len(_find_violations(column, schema))
     flagged = {(e["row_index"], e["column"]) for e in _state["error_log"]}
     for rule in schema.row_rules:
-        if rule.column in df.columns and all(c in df.columns for c in [rule.other, *(rule.parts or [])] if c):
-            _, breaks = check(df, rule, schema)
-            missing[rule.column] += sum((row, rule.column) not in flagged for row, _ in breaks)
+        if all(c in df.columns for c in _rule_columns(rule)):
+            missing[rule.column] += len(_rule_breaks(df, rule, schema, flagged)[1])
     return {column: n for column, n in missing.items() if n}
 
 
@@ -562,31 +569,35 @@ def _find_violations(column_name: str, schema: DataSchema) -> list[tuple[int, st
         # Skip rows already marked for this column
         if _already_marked(idx, column_name):
             continue
-
-        if pd.isna(val):
-            if not col_schema.nullable:
-                flat.append((int(idx), "null value not allowed"))
-            continue
-
-        coerced = _try_coerce(val, col_schema.dtype, col_schema.date_format)
-        if coerced is None and col_schema.dtype == "date" and not col_schema.date_format and _is_ambiguous_date(val):
-            flat.append((int(idx), f"date '{val}' could be day first or month first; no date format was chosen"))
-        elif coerced is None:
-            flat.append((int(idx), f"cannot convert '{val}' to {col_schema.dtype}"))
-
-        if coerced is not None and col_schema.dtype in ("int", "float"):
-            if col_schema.min_value is not None and coerced < col_schema.min_value:
-                flat.append((int(idx), f"value {coerced} is below min {col_schema.min_value}"))
-            if col_schema.max_value is not None and coerced > col_schema.max_value:
-                flat.append((int(idx), f"value {coerced} is above max {col_schema.max_value}"))
-
-        if col_schema.allowed_values and str(val) not in col_schema.allowed_values:
-            flat.append((int(idx), f"'{val}' not in allowed values {col_schema.allowed_values}"))
-
-        if col_schema.pattern and not re.fullmatch(col_schema.pattern, str(val)):
-            flat.append((int(idx), f"'{val}' does not match pattern {col_schema.pattern}"))
+        flat.extend((int(idx), issue) for issue in cell_problems(val, col_schema))
 
     return flat
+
+
+def cell_problems(val: Any, col_schema) -> list[str]:
+    """What the column checks find wrong with one value: empty when it passes them all."""
+    if pd.isna(val):
+        return [] if col_schema.nullable else ["null value not allowed"]
+
+    problems = []
+    coerced = _try_coerce(val, col_schema.dtype, col_schema.date_format)
+    if coerced is None and col_schema.dtype == "date" and not col_schema.date_format and _is_ambiguous_date(val):
+        problems.append(f"date '{val}' could be day first or month first; no date format was chosen")
+    elif coerced is None:
+        problems.append(f"cannot convert '{val}' to {col_schema.dtype}")
+
+    if coerced is not None and col_schema.dtype in ("int", "float"):
+        if col_schema.min_value is not None and coerced < col_schema.min_value:
+            problems.append(f"value {coerced} is below min {col_schema.min_value}")
+        if col_schema.max_value is not None and coerced > col_schema.max_value:
+            problems.append(f"value {coerced} is above max {col_schema.max_value}")
+
+    if col_schema.allowed_values and str(val) not in col_schema.allowed_values:
+        problems.append(f"'{val}' not in allowed values {col_schema.allowed_values}")
+
+    if col_schema.pattern and not re.fullmatch(col_schema.pattern, str(val)):
+        problems.append(f"'{val}' does not match pattern {col_schema.pattern}")
+    return problems
 
 
 def _is_ambiguous_date(value: Any) -> bool:

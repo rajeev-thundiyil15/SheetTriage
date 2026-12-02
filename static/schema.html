@@ -648,11 +648,14 @@
       const input = el('input', { type: 'checkbox', checked: Boolean(chosen[s.id]) });
       input.addEventListener('change', () => { chosen[s.id] = input.checked; applyRuleChoices(); render(); });
       const rows = s.breaks === 1 ? '1 row breaks it' : `${s.breaks.toLocaleString()} rows break it`;
+      const caught = s.already_caught
+        ? ` ${s.already_caught.toLocaleString()} more break it but already fail a column check, so they're flagged there.`
+        : '';
       card.append(el('div', { className: 'rule-suggestion' },
         el('label', { className: 'question-option' }, input,
           el('span', {},
             el('span', { className: 'rule-label', textContent: s.description }),
-            el('span', { className: 'rule-count', textContent: `${rows}, out of ${s.checked.toLocaleString()} checked. ${s.why}` }))),
+            el('span', { className: 'rule-count', textContent: `${rows}, out of ${s.checked.toLocaleString()} checked.${caught} ${s.why}` }))),
         el('ul', { className: 'rule-examples' }, ...s.examples.map(x => el('li', { textContent: x })))));
     }
     const count = list.filter(s => chosen[s.id]).length;

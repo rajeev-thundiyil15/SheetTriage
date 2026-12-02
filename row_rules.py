@@ -21,7 +21,7 @@ from collections import Counter
 import pandas as pd
 
 from schema import DataSchema, RowRule
-from tools import _try_coerce
+from tools import _rule_columns, _try_coerce, cell_problems
 
 MAX_SUGGESTIONS = 6
 MAX_BREAK_SHARE = 0.2  # a rule more than this share of rows break is more likely wrong than the data
@@ -226,9 +226,24 @@ def to_rule(proposal: dict, schema: DataSchema) -> RowRule | None:
                    description=description or f"Each {other} has one {column}")
 
 
-def evaluate(df: pd.DataFrame, schema: DataSchema, proposal: dict) -> dict:
+def caught_rows(df: pd.DataFrame, schema: DataSchema, columns: list[str], cache: dict | None = None) -> set[int]:
+    """Rows where one of these columns already fails a column check. cache holds each column's rows
+    between calls on the same file and schema, since every test reads them again."""
+    cache = {} if cache is None else cache
+    rows: set[int] = set()
+    for column in columns:
+        if column not in cache:
+            spec = schema.columns.get(column)
+            cache[column] = set() if spec is None or column not in df.columns else \
+                {int(i) for i, value in df[column].items() if cell_problems(value, spec)}
+        rows |= cache[column]
+    return rows
+
+
+def evaluate(df: pd.DataFrame, schema: DataSchema, proposal: dict, caught: dict | None = None) -> dict:
     """Tests one proposal on every row: {"problem": ...} if it can't be tested, otherwise what it is,
-    the rows checked, the rows that break it, and the verdict on whether it would be offered."""
+    the rows checked, the rows that break it, those of them no column check catches ("new"), and the
+    verdict on whether it would be offered. caught is caught_rows' cache."""
     if not isinstance(proposal, dict):
         return {"problem": "a rule must be an object"}
 
@@ -245,6 +260,7 @@ def evaluate(df: pd.DataFrame, schema: DataSchema, proposal: dict) -> dict:
             f"{column} between {_show(low)} and {_show(high)}" if low is not None and high is not None
             else f"{column} at least {_show(low)}" if low is not None else f"{column} at most {_show(high)}")
         checked, breaks = check_range(df, schema, column, low, high)
+        columns = [column]
         entry = {"kind": "range", "column": column,
                  "patch": {k: v for k, v in (("min_value", low), ("max_value", high)) if v is not None}, "rule": None}
         key = json.dumps(["range", column])
@@ -257,8 +273,12 @@ def evaluate(df: pd.DataFrame, schema: DataSchema, proposal: dict) -> dict:
             return {"problem": "that rule is already in the schema"}
         description = rule.description
         checked, breaks = check(df, rule, schema)
+        columns = _rule_columns(rule)
         entry = {"kind": rule.kind, "column": rule.column, "patch": None, "rule": rule.model_dump()}
         key = json.dumps(rule.model_dump(exclude={"description"}), sort_keys=True)
+
+    explained = caught_rows(df, schema, columns, caught) if breaks else set()
+    new = [(row, issue) for row, issue in breaks if row not in explained]
 
     if checked < MIN_CHECKED:
         verdict = "too few rows have readable values to tell"
@@ -266,10 +286,12 @@ def evaluate(df: pd.DataFrame, schema: DataSchema, proposal: dict) -> dict:
         verdict = "no row breaks it, so there's nothing to flag"
     elif len(breaks) > checked * MAX_BREAK_SHARE:
         verdict = f"more than {MAX_BREAK_SHARE:.0%} of rows break it, so it's probably wrong about this data"
+    elif not new:
+        verdict = "every row that breaks it already fails a column check, so it adds nothing"
     else:
         verdict = "offered"
     return {"entry": entry, "key": key, "description": description, "checked": checked,
-            "breaks": breaks, "offered": verdict == "offered", "verdict": verdict}
+            "breaks": breaks, "new": new, "offered": verdict == "offered", "verdict": verdict}
 
 
 def test_proposals(df: pd.DataFrame, schema: DataSchema, proposals: list[dict]) -> list[dict]:
@@ -279,22 +301,25 @@ def test_proposals(df: pd.DataFrame, schema: DataSchema, proposals: list[dict]) 
     Whatever Claude concluded, this is the last word: a rule only reaches the page if it passes here."""
     seen: set[str] = set()
     suggestions = []
+    caught: dict = {}
     for proposal in proposals:
         if len(suggestions) >= MAX_SUGGESTIONS:
             break
-        result = evaluate(df, schema, proposal)
+        result = evaluate(df, schema, proposal, caught)
         if not result.get("offered") or result["key"] in seen:
             continue
         seen.add(result["key"])
-        breaks = result["breaks"]
+        new = result["new"]
         suggestions.append({
             "id": f"rule{len(suggestions) + 1}",
             **result["entry"],
             "description": result["description"],
             "why": str(proposal.get("why") or "").strip()[:300],
             "checked": result["checked"],
-            "breaks": len(breaks),
-            "examples": [f"Row {df.index.get_loc(i) + 1}: {issue}" for i, issue in breaks[:EXAMPLES]],
+            # Only the rows it adds: the others already fail a column check, and the run won't flag them twice.
+            "breaks": len(new),
+            "already_caught": len(result["breaks"]) - len(new),
+            "examples": [f"Row {df.index.get_loc(i) + 1}: {issue}" for i, issue in new[:EXAMPLES]],
         })
     return suggestions
 
@@ -400,30 +425,38 @@ def _pattern(df: pd.DataFrame, schema: DataSchema, proposal: dict, breaks: list[
                 if expected:
                     ratios.append(round(actual / expected, 2))
         common = Counter(ratios).most_common(1)
-        if common and common[0][1] > 1:
+        # Only a ratio most of them share says something (a price entered in pence, a total doubled).
+        if common and common[0][1] > 1 and common[0][1] * 2 >= len(rows):
             return f"{common[0][1]:,} of them are exactly {_show(float(common[0][0]))} times what the rule expects"
     return None
 
 
-def _test_for_claude(df: pd.DataFrame, schema: DataSchema, proposal: dict) -> tuple[dict, str]:
+def _test_for_claude(df: pd.DataFrame, schema: DataSchema, proposal: dict,
+                     caught: dict | None = None) -> tuple[dict, str]:
     """The tool result for Claude, and the line the person sees."""
-    result = evaluate(df, schema, proposal)
+    result = evaluate(df, schema, proposal, caught)
     label = str(proposal.get("description") or proposal.get("kind") or "a rule")[:120]
     if "problem" in result:
         return {"problem": result["problem"]}, f"Couldn't test “{label}”: {result['problem']}."
-    breaks = result["breaks"]
+    breaks, new = result["breaks"], result["new"]
+    # Examples and the pattern come from the rows the rule adds, when it adds any: those are what it's for.
+    shown = new or breaks
     reply = {
         "rule": result["description"],
         "rows_checked": result["checked"],
         "rows_breaking_it": len(breaks),
         "share": f"{len(breaks) / result['checked']:.1%}" if result["checked"] else "n/a",
+        "already_caught_by_column_checks": len(breaks) - len(new),
+        "rows_it_adds": len(new),
         "verdict": result["verdict"],
-        "examples": [f"Row {df.index.get_loc(i) + 1}: {issue}" for i, issue in breaks[:TEST_EXAMPLES]],
+        "examples": [f"Row {df.index.get_loc(i) + 1}: {issue}" for i, issue in shown[:TEST_EXAMPLES]],
     }
-    pattern = _pattern(df, schema, proposal, breaks)
+    pattern = _pattern(df, schema, proposal, shown)
     if pattern:
         reply["pattern"] = pattern
     line = f"Tested “{result['description']}”: {rows_text(len(breaks))} of {result['checked']:,} break it"
+    if len(new) < len(breaks):
+        line += f", and the column checks already catch {len(breaks) - len(new):,} of them"
     if pattern:
         line += f"; {pattern}"
     if not result["offered"]:
@@ -483,10 +516,15 @@ Rules you can test:
 
 How to work:
 1. Propose the rules the column names and sample rows suggest, and test them all at once with test_rule.
-2. Read each result. A rule is worth offering when a few rows break it and those rows look like mistakes.
+   Only these four kinds can be tested; don't propose anything else.
+2. Read each result. A rule is worth offering when it adds rows (rows_it_adds): rows that break it while
+   every cell it reads passes the column checks, and that look like mistakes. Rows the column checks
+   already catch (a typo in a room type, "TBD" as a price, a placeholder email) will be flagged anyway, and
+   a rule over them flags the wrong cell.
    - Many rows break it: your guess about this data is wrong. Drop it, or test a corrected version: the
      other direction, "on or after" when many breaking rows share a value, or a wider range.
    - No row breaks it: drop it, there's nothing to flag.
+   - It adds no rows, or the rows it adds look normal: drop it.
    - Use look_at_rows when you can't tell whether the breaking rows are mistakes or normal for this data.
 3. Submit the rules that held up with submit_rules, saying in why what the testing changed, if anything.
 You have {MAX_ROUNDS - 1} rounds of tool calls before you must submit. Before each round, say in one short
@@ -503,6 +541,7 @@ def find_rules(df: pd.DataFrame, schema: DataSchema, on_step=None, api_key: str 
     client = claude_client(api_key)
     messages = [{"role": "user", "content": _brief(df, schema)}]
     tests = 0
+    caught: dict = {}
 
     for round_number in range(1, MAX_ROUNDS + 1):
         last = round_number == MAX_ROUNDS
@@ -530,7 +569,7 @@ def find_rules(df: pd.DataFrame, schema: DataSchema, on_step=None, api_key: str 
                     reply = {"problem": f"the limit of {MAX_TESTS} tests is used up; submit now"}
                 else:
                     tests += 1
-                    reply, line = _test_for_claude(df, schema, block.input)
+                    reply, line = _test_for_claude(df, schema, block.input, caught)
                     say(line)
                 results.append({"type": "tool_result", "tool_use_id": block.id, "content": json.dumps(reply, default=str)})
             elif kind == "tool_use":

@@ -186,6 +186,38 @@ def test_too_few_readable_rows_and_the_test_means_nothing():
     assert row_rules.test_proposals(bookings().head(4), SCHEMA, [AFTER]) == []
 
 
+def caught_check_in() -> tuple[pd.DataFrame, DataSchema]:
+    """Row 20 checks in on a date the check_in column doesn't allow, so its column check catches it."""
+    df = bookings()
+    df.loc[19, "check_in"] = "2024-03-02"
+    schema = SCHEMA.model_copy(deep=True)
+    schema.columns["check_in"].allowed_values = ["2024-03-01"]
+    return df, schema
+
+
+def test_a_rule_counts_only_the_rows_the_column_checks_miss():
+    df, schema = caught_check_in()
+    [found] = row_rules.test_proposals(df, schema, [AFTER])
+    assert (found["breaks"], found["already_caught"]) == (1, 1)
+    assert found["examples"] == ["Row 19: check_out 2024-02-27 is not after check_in 2024-03-01"]
+
+
+def test_a_rule_that_only_breaks_on_rows_the_column_checks_catch_adds_nothing():
+    schema = SCHEMA.model_copy(deep=True)
+    schema.columns["name"].allowed_values = ["Ann Lee"] + [f"Guest {i}" for i in range(17)]
+    result = row_rules.evaluate(bookings(), schema, ONE_NAME)
+    assert len(result["breaks"]) == 1 and result["new"] == []
+    assert result["verdict"] == "every row that breaks it already fails a column check, so it adds nothing"
+    assert row_rules.test_proposals(bookings(), schema, [ONE_NAME]) == []
+
+
+def test_the_agent_is_told_how_many_rows_a_rule_adds():
+    df, schema = caught_check_in()
+    reply, line = row_rules._test_for_claude(df, schema, AFTER)
+    assert (reply["rows_breaking_it"], reply["already_caught_by_column_checks"], reply["rows_it_adds"]) == (2, 1, 1)
+    assert line == "Tested “Check-out is after check-in”: 2 rows of 20 break it, and the column checks already catch 1 of them."
+
+
 # ── The rule agent: propose, test, revise, submit ──
 
 def text(words):
@@ -338,6 +370,19 @@ def test_a_cell_the_column_checks_flagged_isnt_flagged_twice():
     tools.mark_row_error(18, "check_out", "something else")
     assert json.loads(tools.check_row_rules(schema))["marked"] == 1
     assert len([e for e in tools.get_error_log() if e["row_index"] == 18]) == 1
+
+
+def test_a_row_whose_other_column_is_already_flagged_is_left_to_that_flag():
+    # Row 20 breaks the rule because its check_in is wrong, which the column check already flagged:
+    # flagging its check_out too would point at the wrong cell.
+    df, schema = caught_check_in()
+    schema = schema.model_copy(update={"row_rules": [rule(AFTER)]})
+    run_columns_clean(df, schema)
+    tools.mark_remaining_violations("check_in", schema)
+    result = json.loads(tools.check_row_rules(schema))
+    assert (result["rules"][0]["rows_breaking_it"], result["marked"]) == (2, 1)
+    assert {(e["row_index"], e["column"]) for e in tools.get_error_log()} == {(19, "check_in"), (18, "check_out")}
+    assert tools.unreported_problems(schema) == {}
 
 
 def test_the_save_waits_for_the_row_rules_and_again_after_a_fix(tmp_path):
